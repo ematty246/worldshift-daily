@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../dist/types/tools",
+    "tsBuildInfoFile": "../dist/types/tools/tsconfig.vite.tsbuildinfo",
+    "types": ["node"],
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": ".."
+  },
+  "include": ["../vite.config.ts", "../src/shared/build-flags.ts"],
+  "exclude": []
+}

@@ -1,0 +1,19 @@
+# Dependencies and build output
+node_modules
+dist
+
+# Secrets and local settings
+.env
+.env.*
+.claude/settings.local.json
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+
+# Python bytecode (tools/blender)
+__pycache__/
+*.pyc
+
+# Logs
+*.log

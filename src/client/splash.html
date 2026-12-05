@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width, height=device-height, user-scalable=0, viewport-fit=cover"
+    />
+    <title>WorldShift Daily</title>
+    <link rel="stylesheet" type="text/css" href="splash.css" />
+  </head>
+  <body>
+    <main class="splash">
+      <div class="sky" aria-hidden="true">
+        <span class="cloud c1"></span>
+        <span class="cloud c2"></span>
+        <span class="cloud c3"></span>
+      </div>
+
+      <svg class="art" viewBox="0 0 400 230" role="img" aria-label="Three floating islands: a village, a wind farm and a waterfall">
+        <defs>
+          <linearGradient id="fall" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#8fe6df" />
+            <stop offset="1" stop-color="#8fe6df" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="rock" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#a77b4d" />
+            <stop offset="0.25" stop-color="#8e6a48" />
+            <stop offset="0.26" stop-color="#9a8f80" />
+            <stop offset="1" stop-color="#6c645c" />
+          </linearGradient>
+        </defs>
+
+        <!-- Left island: Aquafall -->
+        <g class="isle isle-a">
+          <path d="M18 128 h96 l-6 10 l-14 26 l-14 22 l-10 -14 l-12 -12 l-14 -10 z" fill="url(#rock)" />
+          <path d="M16 122 q48 -10 100 0 l-2 8 q-48 6 -96 0 z" fill="#5fae5a" />
+          <ellipse cx="62" cy="123" rx="28" ry="5" fill="#3cc6c0" />
+          <rect class="waterfall" x="84" y="128" width="9" height="78" fill="url(#fall)" />
+          <rect x="34" y="108" width="12" height="14" fill="#f3e9d2" />
+          <rect x="33" y="106" width="14" height="3" fill="#3d4a57" />
+          <circle cx="100" cy="114" r="7" fill="#3f9d57" />
+          <rect x="99" y="118" width="2" height="5" fill="#7a5236" />
+        </g>
+
+        <!-- Centre island: Haven -->
+        <g class="isle isle-b">
+          <path d="M140 92 h120 l-8 12 l-18 34 l-22 36 l-12 -18 l-18 -16 l-18 -14 l-16 -14 z" fill="url(#rock)" />
+          <path d="M138 86 q62 -12 124 0 l-2 8 q-60 6 -120 0 z" fill="#67b45c" />
+          <g class="houses">
+            <rect x="160" y="66" width="20" height="18" fill="#f3e9d2" />
+            <path d="M157 67 l13 -12 l13 12 z" fill="#c9653f" />
+            <rect x="166" y="72" width="5" height="5" class="window" />
+            <rect x="190" y="60" width="22" height="24" fill="#e7cfa8" />
+            <path d="M187 61 l14 -14 l14 14 z" fill="#4d6270" />
+            <rect x="196" y="66" width="5" height="5" class="window" />
+            <rect x="203" y="74" width="5" height="5" class="window" />
+            <rect x="222" y="70" width="18" height="14" fill="#f3e9d2" />
+            <path d="M219 71 l12 -10 l12 10 z" fill="#c9653f" />
+            <rect x="228" y="75" width="5" height="5" class="window" />
+          </g>
+          <circle cx="248" cy="76" r="8" fill="#84c24f" />
+          <circle cx="152" cy="78" r="6" fill="#3f9d57" />
+          <rect x="182" y="70" width="2" height="15" fill="#3d4a57" />
+          <circle cx="183" cy="69" r="2.4" class="lamp" />
+        </g>
+
+        <!-- Right island: Voltspire -->
+        <g class="isle isle-c">
+          <path d="M286 138 h96 l-6 10 l-16 24 l-14 20 l-10 -14 l-14 -10 l-14 -10 z" fill="url(#rock)" />
+          <path d="M284 132 q50 -10 100 0 l-2 8 q-48 6 -96 0 z" fill="#67b45c" />
+          <g class="turbine">
+            <path d="M318 132 l2 -58 h3 l2 58 z" fill="#f4f1ea" />
+            <g class="rotor" style="transform-origin: 321.5px 74px">
+              <path d="M321.5 74 l-2 -30 l4 0 z" fill="#f4f1ea" />
+              <path d="M321.5 74 l26 15 l-2 3.5 z" fill="#f4f1ea" />
+              <path d="M321.5 74 l-26 15 l2 3.5 z" fill="#f4f1ea" />
+              <circle cx="321.5" cy="74" r="3" fill="#3d4a57" />
+            </g>
+          </g>
+          <g class="turbine small">
+            <path d="M350 132 l1.5 -40 h2.5 l1.5 40 z" fill="#f4f1ea" />
+            <g class="rotor" style="transform-origin: 352.7px 92px">
+              <path d="M352.7 92 l-1.5 -20 l3 0 z" fill="#f4f1ea" />
+              <path d="M352.7 92 l17 10 l-1.5 2.6 z" fill="#f4f1ea" />
+              <path d="M352.7 92 l-17 10 l1.5 2.6 z" fill="#f4f1ea" />
+            </g>
+          </g>
+          <path d="M296 128 l18 -8 v8 z" fill="#1f3c66" />
+          <path d="M360 129 l16 -7 v7 z" fill="#1f3c66" />
+        </g>
+
+        <!-- Fracture lines -->
+        <path class="crack" d="M118 112 l8 -6 l6 4 l6 -8" />
+        <path class="crack" d="M264 104 l8 6 l6 -4 l8 10" />
+      </svg>
+
+      <section class="content">
+        <h1 class="wordmark" aria-label="WorldShift Daily">
+          <span class="wm-world">World</span><span class="wm-shift">Shift</span>
+          <span class="wm-daily">Daily</span>
+        </h1>
+        <p class="tagline">A broken world. Ten moves. One chance to restore it.</p>
+        <button class="play" id="play-button" type="button">
+          <span class="play-icon" aria-hidden="true"></span>
+          <span>Play</span>
+        </button>
+        <p class="about" id="about">
+          Every day a new fractured world. Reconnect six floating islands — power, water, food, industry, homes and
+          forest — within ten moves, then compare your restoration with the community.
+        </p>
+        <p class="greeting" id="greeting" hidden></p>
+      </section>
+    </main>
+    <script type="module" src="splash.ts"></script>
+  </body>
+</html>
