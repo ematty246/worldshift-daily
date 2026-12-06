@@ -503,8 +503,6 @@ Community feedback raised settings resetting after reopening, a first-time **Sav
 Other known limitations:
 
 - Leaderboards and community totals are per subreddit installation, not global.
-- Testing on physical phones has been verified.
-- Elevator interior footage is represented here only by the observation-room view of Haven's guided tour.
 
 ---
 
