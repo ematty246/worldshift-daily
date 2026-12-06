@@ -2,7 +2,7 @@
 
 **Reconnect islands. Restore life.**
 
-[![Play WorldShift Daily](docs/screenshots/hero-desktop.webp)](https://www.reddit.com/r/worldshift_daily_dev/comments/1y9xo58/worldshiftdaily/)
+[![Play WorldShift Daily](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/hero-desktop.webp)](https://www.reddit.com/r/worldshift_daily_dev/comments/1y9xo58/worldshiftdaily/)
 
 *A fully restored world in Daily Challenge #4. Captured from a local development instance; see [About the screenshots](#about-the-screenshots).*
 
@@ -237,11 +237,11 @@ All screenshots are real captures of the production build of this project's own 
 
 ### Select the right island, see what it needs
 
-![Island inspector showing Haven's required resources](docs/screenshots/desktop-island-inspector.webp)
+![Island inspector showing Haven's required resources](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-island-inspector.webp)
 
 *The inspector lists exactly which resources Haven still needs and offers moves, turns, a guided tour, exploration and Focus Camera.*
 
-![A partly connected network with bridges carrying resources](docs/screenshots/desktop-resource-connections.webp)
+![A partly connected network with bridges carrying resources](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-resource-connections.webp)
 
 *Bridges light up as matching ports meet, and the restoration percentage rises with every connection.*
 
@@ -249,11 +249,11 @@ All screenshots are real captures of the production build of this project's own 
 
 | Before restoration | After restoration |
 | --- | --- |
-| ![The fractured world before restoration with dormant islands](docs/screenshots/desktop-before-restoration.webp) | ![The same world fully restored with bridges, lights and life](docs/screenshots/desktop-day.webp) |
+| ![The fractured world before restoration with dormant islands](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-before-restoration.webp) | ![The same world fully restored with bridges, lights and life](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-day.webp) |
 
 ### Victory and medal
 
-![The Civilisation restored card with a Bronze medal and a verified result](docs/screenshots/desktop-victory.webp)
+![The Civilisation restored card with a Bronze medal and a verified result](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-victory.webp)
 
 *The result card names the medal, shows what the next medal needs and confirms the result was verified on the server.*
 
@@ -261,52 +261,52 @@ All screenshots are real captures of the production build of this project's own 
 
 | Morning | Night | Rain |
 | --- | --- | --- |
-| ![The restored world in morning light](docs/screenshots/desktop-day.webp) | ![The restored world at night with glowing windows](docs/screenshots/desktop-night.webp) | ![The restored world in heavy rain](docs/screenshots/desktop-weather.webp) |
+| ![The restored world in morning light](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-day.webp) | ![The restored world at night with glowing windows](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-night.webp) | ![The restored world in heavy rain](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-weather.webp) |
 
 ### Explore the world on foot
 
 | First-person exploration of Haven | Haven's observation room (guided tour) |
 | --- | --- |
-| ![First-person view of Haven's town square with a fountain, vehicles and residents](docs/screenshots/desktop-exploration.webp) | ![Inside the glazed observation room at the top of Haven's watchtower](docs/screenshots/desktop-observation-tower.webp) |
+| ![First-person view of Haven's town square with a fountain, vehicles and residents](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-exploration.webp) | ![Inside the glazed observation room at the top of Haven's watchtower](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-observation-tower.webp) |
 
 ### Reddit community features
 
 | Daily leaderboard | Community restoration |
 | --- | --- |
-| ![Daily leaderboard showing one local test result](docs/screenshots/desktop-leaderboard.webp) | ![Community restoration panel with medal counts and milestones](docs/screenshots/desktop-community.webp) |
+| ![Daily leaderboard showing one local test result](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-leaderboard.webp) | ![Community restoration panel with medal counts and milestones](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-community.webp) |
 
 ### On a phone (portrait, browser-emulated)
 
 | Board | Radial controls | Focus Camera |
 | --- | --- | --- |
-| ![Mobile portrait view of the restored board](docs/screenshots/mobile-portrait-board.webp) | ![Ten radial control buttons around the selected island](docs/screenshots/mobile-portrait-radial-controls.webp) | ![Focus Camera close-up with the radial ring hidden and an exit button](docs/screenshots/mobile-portrait-focus-camera.webp) |
+| ![Mobile portrait view of the restored board](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/mobile-portrait-board.webp) | ![Ten radial control buttons around the selected island](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/mobile-portrait-radial-controls.webp) | ![Focus Camera close-up with the radial ring hidden and an exit button](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/mobile-portrait-focus-camera.webp) |
 
 | Island information | Exploration | Victory |
 | --- | --- | --- |
-| ![Island information sheet for Haven](docs/screenshots/mobile-portrait-island-info.webp) | ![First-person exploration with an on-screen walk stick](docs/screenshots/mobile-portrait-exploration.webp) | ![Mobile victory card with a medal and verified result](docs/screenshots/mobile-portrait-victory.webp) |
+| ![Island information sheet for Haven](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/mobile-portrait-island-info.webp) | ![First-person exploration with an on-screen walk stick](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/mobile-portrait-exploration.webp) | ![Mobile victory card with a medal and verified result](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/mobile-portrait-victory.webp) |
 
 <details>
 <summary>More screenshots</summary>
 
 | Splash screen | Restoration cinematic |
 | --- | --- |
-| ![The splash screen with three floating islands and a Play button](docs/screenshots/splash-screen.webp) | ![The camera sweeping low over Haven during the restoration celebration](docs/screenshots/desktop-cinematic.webp) |
+| ![The splash screen with three floating islands and a Play button](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/splash-screen.webp) | ![The camera sweeping low over Haven during the restoration celebration](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-cinematic.webp) |
 
 | Haven's village from the guided tour | Profile and achievements |
 | --- | --- |
-| ![Overview of Haven's town from the guided tour](docs/screenshots/desktop-haven-village.webp) | ![Profile panel with statistics and eight achievements](docs/screenshots/desktop-achievements.webp) |
+| ![Overview of Haven's town from the guided tour](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-haven-village.webp) | ![Profile panel with statistics and eight achievements](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-achievements.webp) |
 
 | Puzzle archive | Practice mode |
 | --- | --- |
-| ![Puzzle archive listing past daily challenges](docs/screenshots/desktop-archive.webp) | ![Practice mode with Easy, Medium and Hard choices](docs/screenshots/desktop-practice.webp) |
+| ![Puzzle archive listing past daily challenges](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-archive.webp) | ![Practice mode with Easy, Medium and Hard choices](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-practice.webp) |
 
 | Settings (desktop) |
 | --- |
-| ![Settings panel with graphics, environment, weather and audio options](docs/screenshots/desktop-settings.webp) |
+| ![Settings panel with graphics, environment, weather and audio options](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/desktop-settings.webp) |
 
 | Mobile community | Mobile profile | Mobile settings |
 | --- | --- | --- |
-| ![Community restoration panel on a phone](docs/screenshots/mobile-portrait-community.webp) | ![Profile and achievements on a phone](docs/screenshots/mobile-portrait-achievements.webp) | ![Settings on a phone](docs/screenshots/mobile-portrait-settings.webp) |
+| ![Community restoration panel on a phone](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/mobile-portrait-community.webp) | ![Profile and achievements on a phone](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/mobile-portrait-achievements.webp) | ![Settings on a phone](https://raw.githubusercontent.com/ematty246/worldshift-daily/main/docs/screenshots/mobile-portrait-settings.webp) |
 
 </details>
 
