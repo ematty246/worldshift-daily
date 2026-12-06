@@ -108,7 +108,7 @@ export class TutorialCard {
     this.next.hidden = step.advance !== 'next' || (total === 8 && index === total - 1 && snapshot.complete !== true);
     this.next.textContent = snapshot.complete ? "Start Today's Puzzle" : step.nextLabel ?? 'Next';
     this.exploreFull.hidden = total !== 8 || index !== total - 1 || snapshot.complete !== true;
-    // Always reachable, on every step: skipping ends the tutorial immediately and restores the real board.
-    this.skip.hidden = false;
+    // Both tutorial modes show the same skip control at every step, including action steps.
+    this.skip.hidden = total !== 8 && total !== 20;
   }
 }

@@ -1866,6 +1866,8 @@ select {
 
 .tutorial-skip {
   margin-left: auto;
+  flex: 0 0 auto;
+  min-width: max-content;
   min-height: 28px;
   padding: 0 8px;
   border: 0;
