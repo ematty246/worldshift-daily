@@ -26,7 +26,7 @@ It is a short, calm puzzle you can finish in a few minutes, and then you can wal
 
 **Who it is for:** anyone who enjoys a daily puzzle on Reddit, on desktop or on a phone held upright. Guests can play every mode, but saved progress, verified results, rankings, statistics, achievements and community contributions need a signed-in Reddit account.
 
-**What you need to know to run it:** the app has no settings to configure. A moderator creates the game post from the subreddit menu (the app also creates one when it is installed). Players open the post and press Play. The game plays best on desktop and mobile in portrait orientation.
+**What you need to know to run it:** players need no settings to configure. Developers must configure the secure daily seed secret before rollout (see [Installation, configuration and deployment](#installation-configuration-and-deployment)). A moderator creates the game post from the subreddit menu (the app also creates one when it is installed). Players open the post and press Play. The game plays best on desktop and mobile in portrait orientation.
 
 ---
 
@@ -59,15 +59,19 @@ It is a short, calm puzzle you can finish in a few minutes, and then you can wal
 
 1. Open the [WorldShift Daily post](https://www.reddit.com/r/worldshift_daily_dev/comments/1y9xo58/worldshiftdaily/) on Reddit.
 2. Press **Play** on the splash screen. The full game opens in the expanded post view.
-3. Follow the short tutorial (you can skip it, and replay it later from the How to play panel).
+3. Choose how to begin: **Quick Start** teaches eight essentials in interactive steps, **Full Tutorial** covers the original 20 interactive steps, or **Skip & Play** opens today's puzzle immediately.
 4. Click or tap an island to select it, then slide it into an empty cell or turn it, so that matching ports on neighbouring islands face each other.
 5. Restore all six islands within ten moves to win a medal. Use **Practice** from the menu to play unlimited extra puzzles without touching your daily result.
+
+Both tutorials use isolated practice boards, can be skipped at any step, and can be replayed from **Help**. Tutorial play never changes daily progress or competitive results.
 
 ---
 
 ## How to play
 
 **The board.** Six islands sit on a 3×3 grid, so **three cells are always empty**. Each island has ports on its sides. A bridge forms between two islands when facing ports carry the same resource, one unit per bridge.
+
+**First-time welcome.** Choose **Quick Start** for eight essential interactive steps, **Full Tutorial** for the original 20 interactive steps, or **Skip & Play** to enter today's puzzle. Both tutorials use isolated practice boards, can be skipped, and can be replayed through **Help** without affecting daily progress or competitive results.
 
 **Your actions.** You have a budget of **ten moves**. Two actions cost one move each:
 
@@ -93,6 +97,8 @@ It is a short, calm puzzle you can finish in a few minutes, and then you can wal
 | Gold | The puzzle's best known (usually proven minimum) solution length |
 | Silver | Gold plus a third of the spare moves (at least one more move than Gold) |
 | Bronze | Any full restoration within the ten-move budget |
+
+**Onboarding persistence.** If you leave a tutorial unfinished, it reopens from the beginning of the selected mode. Completed or skipped onboarding does not automatically reopen. For signed-in players, the selected tutorial mode and onboarding status persist through Reddit-backed Redis; guests remain supported with local device storage.
 
 ---
 
@@ -316,21 +322,20 @@ All screenshots are real captures of the production build of this project's own 
 
 About three to five minutes:
 
-1. **Open the post and press Play.** Notice how quickly the splash screen appears in the feed. Skip or step through the tutorial.
-2. **Select Haven.** Read the inspector: it names the three resources the village is missing.
-3. **Try a slide and a turn.** Watch the bridges, the restoration percentage and the move counter. Use **Undo** to see the move refunded.
-4. **Try Focus Camera** (`F` on desktop, the focus button in the radial ring on mobile), then exit it.
-5. **Restore the world** if you can. If you run short of moves, Reset is free. For a risk-free try, open the menu and choose **Practice**.
-6. **Explore.** After a restoration press **Explore island** (or use the guided tour) and ride Haven's watchtower elevator.
-7. **Open Settings** and change the time of day and weather.
-8. **Open the Leaderboard, Community and Profile panels** to see how your result is verified and counted for the subreddit.
-9. **Open the menu** and try the **Puzzle Archive**.
+1. **Open the post and press Play.** Choose **Quick Start** to learn the essentials, or select **Full Tutorial** for all 20 interactive steps.
+2. **Try Easy Practice** from the menu and restore the sample world. See the successful restoration cinematic, then press **Explore island** to walk around in first person before attempting the daily challenge.
+3. **Start today's puzzle.** Select Haven and read the inspector to see the resources the village needs.
+4. **Try a slide and a turn.** Watch the bridges, restoration percentage and move counter. Use **Undo** to see the move refunded.
+5. **Try Focus Camera** (`F` on desktop, the focus button in the radial ring on mobile), then exit it.
+6. **Open Settings** and change the time of day and weather.
+7. **Open the Leaderboard, Community and Profile panels** to see how verified results are counted for the subreddit.
+8. **Open the menu** and try the **Puzzle Archive**.
 
 ---
 
 ## How WorldShift Daily addresses the judging criteria
 
-**Delightful UX.** The rules fit in one sentence, and the game explains itself: the inspector tells you what each island is missing, the ten-button radial ring puts every action under your thumb, and a first-time tutorial can be skipped. Failure is gentle (undo and reset are free), and the reward for finishing is a world you can walk through.
+**Delightful UX.** First-time players can choose concise interactive onboarding or the comprehensive original 20-step tutorial. Short instructions, visual highlights and little upfront reading help players learn at their own pace; both tutorials can be skipped and replayed from Help on isolated boards. The inspector tells you what each island is missing, the ten-button radial ring puts every action under your thumb, and undo and reset are free. The reward for finishing is a world you can walk through.
 
 **Polish.** Every island is a hand-designed miniature district with animated water, smoke, lights, residents and vehicles. There is a full day-night cycle and seven weather states, layered adaptive audio, a restoration cinematic, and consistent loading, empty and error states. Settings persist on the server, graphics quality adapts to the device, and a large automated test suite guards the rules.
 
@@ -392,7 +397,7 @@ Only optimisations present in the code are listed here, and no frame-rate figure
 | Completed daily results and ranked entry | Moves, medal, timestamps | None |
 | Statistics, streak and achievements | Best result per day and unlocks | None |
 | Weekly contributions | One best result per date | 400 days |
-| Settings and tutorial outcome | Audio, graphics, motion, time of day, weather; tutorial completed or skipped | None |
+| Settings and onboarding | Audio, graphics, motion, time of day, weather; selected tutorial mode, in-progress status, and completed or skipped outcome | None |
 | Leaderboards and community totals | Ranked scores, medal counts, participant counts | None |
 | Display names | Reddit username and avatar URL, so leaderboards can show them | None |
 
@@ -454,11 +459,12 @@ The optional `WORLDSHIFT_LAUNCH_DATE` controls challenge numbering and defaults 
 
 ## Testing and quality assurance
 
-Results of the final verification run for this README:
+The following results are from previous verified runs; the full regression suite was not rerun for the latest onboarding changes.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Unit tests | `npm run test:unit` | 1,064 tests in 223 suites: 1,064 passed, 0 failed, 0 skipped |
+| Previous full regression run | `npm run test:unit` | 1,064 tests in 223 suites: 1,064 passed, 0 failed, 0 skipped |
+| Latest targeted onboarding/tutorial run | `node --experimental-strip-types --no-warnings=ExperimentalWarning --test src/shared/onboarding/onboarding.test.ts src/shared/tutorial-radial.test.ts` | 26 tests passed, 0 failed (15 onboarding and 11 tutorial tests) |
 | Type-check | `npm run test:types` | Passed with no errors |
 | Lint | `npm run lint` | Passed with no errors |
 | Production build | `npm run build` | Succeeded (with the standard large-bundle notice for the Three.js game chunk) |
@@ -483,6 +489,10 @@ The asset audit recovered the original source records for all 21 bundled models 
 ## Feedback and support
 
 Questions, bug reports and suggestions are welcome. The quickest route is to message **u/Honest_Teach_205** on Reddit or comment on the game post in [r/worldshift_daily_dev](https://www.reddit.com/r/worldshift_daily_dev/). When reporting a problem, please include your device and browser or the Reddit app, whether you were in portrait or landscape, and what you were doing.
+
+### Community-driven improvements
+
+Community feedback raised settings resetting after reopening, a first-time **Save failed** notification, and the initial tutorial's length and learning curve. Redis-backed settings persistence and initialization fixes addressed the settings and startup issues. The onboarding now offers **Quick Start**, the comprehensive **Full Tutorial**, and **Skip & Play**. Thanks to **u/Same_Wave_2593** for genuine technical assistance, and **u/drmabry**, **u/SolariaHues**, **u/Simply_pheyie** and **u/quiqeu** for gameplay feedback. See the [public feedback thread](https://www.reddit.com/r/Devvit/comments/1ydguoe/).
 
 ---
 
