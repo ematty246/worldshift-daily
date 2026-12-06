@@ -432,6 +432,14 @@ void describe('HTTP handlers', () => {
     assert.deepEqual(w.kv.keys(), []);
   });
 
+  void it('a first authenticated daily load with no progress record succeeds with an empty snapshot', async () => {
+    const w = world();
+    const response = await handleLoadProgress(depsFor(w, { userId: ALICE }), { mode: 'daily', puzzleId: TODAY });
+    assert.equal(response.status, 200);
+    const parsed = parseProgressResponse(response.body);
+    assert.ok(parsed.ok && parsed.value.progress === null);
+  });
+
   void it('the body can never choose the player', async () => {
     const w = world();
     const body = JSON.stringify({ ...req('daily', TODAY, 0, []), userId: BOB });

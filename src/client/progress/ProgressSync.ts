@@ -41,6 +41,7 @@ export type SaveStatus =
   | { readonly kind: 'idle' }
   | { readonly kind: 'saving' }
   | { readonly kind: 'saved' }
+  | { readonly kind: 'load-failed'; readonly message: string }
   | { readonly kind: 'failed'; readonly message: string; readonly retrying: boolean }
   | { readonly kind: 'conflict'; readonly server: ProgressSnapshot | null };
 
@@ -254,12 +255,12 @@ export class ProgressSync {
     if (generation !== this.generation || !this.context) return;
     if (!result.ok || result.status !== 200) {
       if (result.ok && result.status === 401) return this.setEnabled(false);
-      this.set({ kind: 'failed', message: 'Saved progress could not be loaded.', retrying: false });
+      this.set({ kind: 'load-failed', message: 'Saved progress could not be loaded.' });
       return;
     }
     const parsed = parseProgressResponse(result.body);
     if (!parsed.ok) {
-      this.set({ kind: 'failed', message: 'Saved progress could not be read.', retrying: false });
+      this.set({ kind: 'load-failed', message: 'Saved progress could not be read.' });
       return;
     }
     this.context.loaded = true;
@@ -322,6 +323,9 @@ export class ProgressSync {
 
   private onAccepted(): void {
     if (!this.enabled || this.deps.tutorial.active || !this.context) return;
+    // A move accepted while the initial GET is in flight must not POST against revision 0.
+    // reconcile() observes the finished board after the load and queues it if needed.
+    if (!this.context.loaded) return;
     if (this.deps.store.puzzle.puzzleId !== this.context.puzzleId) return;
     if (this.current.kind === 'conflict') {
       // Keep the latest board for "Keep this board"; nothing is sent until the player decides.

@@ -43,10 +43,13 @@ export class OnboardingController {
     return start;
   }
 
-  /** A tutorial run ended (completed, skipped or left): remember it here and, for signed-in players, on the server. */
+  /** Only explicit completion or Skip is remembered locally and, for signed-in players, on the server. */
   recordEnd(end: TutorialEnd): void {
+    const outcome = outcomeForEnd(end);
+    // Merely opening the tutorial, refreshing, or leaving for another mode is not completion.
+    if (outcome === null) return;
     this.prefs.markTutorialSeen();
-    void this.persist(outcomeForEnd(end));
+    void this.persist(outcome);
   }
 
   private settledPlayer(): Promise<PlayerState> {

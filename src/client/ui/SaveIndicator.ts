@@ -62,6 +62,9 @@ export class SaveIndicator {
         this.show('saved', 'cloudCheck', 'Saved', null, 'Progress saved to your Reddit account in this community');
         this.fadeTimer = window.setTimeout(() => this.element.classList.add('is-quiet'), 2200);
         return;
+      case 'load-failed':
+        this.show('failed', 'cloudAlert', 'Load failed', 'Retry', status.message);
+        return;
       case 'failed':
         this.show('failed', 'cloudAlert', status.retrying ? 'Retrying…' : 'Save failed', status.retrying ? null : 'Retry', status.message);
         return;

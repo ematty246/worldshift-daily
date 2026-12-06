@@ -126,10 +126,10 @@ void describe('onboarding persistence', () => {
 });
 
 void describe('first-time tutorial behaviour', () => {
-  void it('every way a run can end is remembered: finishing, Skip and leaving for another mode', () => {
+  void it('only explicit completion and Skip are remembered', () => {
     assert.equal(outcomeForEnd('completed'), 'completed');
     assert.equal(outcomeForEnd('skipped'), 'skipped');
-    assert.equal(outcomeForEnd('left'), 'skipped');
+    assert.equal(outcomeForEnd('left'), null);
   });
 
   void it('starts by itself only for a first-time player', () => {
@@ -138,17 +138,16 @@ void describe('first-time tutorial behaviour', () => {
     assert.equal(shouldAutoStartTutorial({ seenOnThisDevice: false, identity: 'unknown', server: 'unavailable' }), true);
   });
 
-  void it('never starts again once completed or skipped, on this device or on the account', () => {
+  void it('uses the account record as authoritative for authenticated players', () => {
     assert.equal(shouldAutoStartTutorial({ seenOnThisDevice: true, identity: 'guest', server: 'unavailable' }), false);
-    assert.equal(shouldAutoStartTutorial({ seenOnThisDevice: true, identity: 'authenticated', server: 'pending' }), false);
+    assert.equal(shouldAutoStartTutorial({ seenOnThisDevice: true, identity: 'authenticated', server: 'pending' }), true);
     assert.equal(shouldAutoStartTutorial({ seenOnThisDevice: false, identity: 'authenticated', server: 'completed' }), false);
     assert.equal(shouldAutoStartTutorial({ seenOnThisDevice: false, identity: 'authenticated', server: 'skipped' }), false);
   });
 
-  void it('returning players keep their record: a stored device flag alone is enough, whatever the server says', () => {
-    for (const server of ['pending', 'completed', 'skipped', 'unavailable'] as const) {
-      assert.equal(shouldAutoStartTutorial({ seenOnThisDevice: true, identity: 'authenticated', server }), false);
-    }
+  void it('uses local completion only when the account record is unavailable', () => {
+    assert.equal(shouldAutoStartTutorial({ seenOnThisDevice: true, identity: 'authenticated', server: 'unavailable' }), false);
+    assert.equal(shouldAutoStartTutorial({ seenOnThisDevice: false, identity: 'authenticated', server: 'unavailable' }), true);
   });
 
   void it('the whole journey: skip once, and neither a refresh, another day nor a replay brings it back', async () => {
@@ -156,14 +155,14 @@ void describe('first-time tutorial behaviour', () => {
     const store = new OnboardingStore(kv);
     const firstVisit = await store.read(ALICE);
     assert.equal(shouldAutoStartTutorial({ seenOnThisDevice: false, identity: 'authenticated', server: firstVisit }), true);
-    await store.record(ALICE, outcomeForEnd('skipped'), Date.UTC(2026, 11, 5));
+    await store.record(ALICE, 'skipped', Date.UTC(2026, 11, 5));
     // A refresh on a device whose storage was wiped (sandboxed iframe), then another day, then another device.
     for (const day of [5, 6, 20]) {
       const status = await store.read(ALICE);
       assert.equal(shouldAutoStartTutorial({ seenOnThisDevice: false, identity: 'authenticated', server: status }), false, `day ${day}`);
     }
     // Replaying from Help and finishing it records again, which changes nothing.
-    await store.record(ALICE, outcomeForEnd('completed'), Date.UTC(2026, 11, 21));
+    await store.record(ALICE, 'completed', Date.UTC(2026, 11, 21));
     assert.equal(await store.read(ALICE), 'skipped');
   });
 });

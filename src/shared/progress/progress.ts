@@ -443,7 +443,7 @@ export type VerificationInput = {
   readonly mode: GameMode;
   readonly account: 'signed_in' | 'guest' | 'unknown';
   /** The save indicator's state for this puzzle. */
-  readonly save: 'off' | 'idle' | 'saving' | 'saved' | 'failed' | 'conflict';
+  readonly save: 'off' | 'idle' | 'saving' | 'saved' | 'load-failed' | 'failed' | 'conflict';
   readonly saveMessage: string | null;
   /** The latest competitive view the server returned for this puzzle. */
   readonly competitive: CompetitiveView | null;

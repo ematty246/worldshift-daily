@@ -17,12 +17,12 @@ export const ONBOARDING_ENDPOINT = '/api/onboarding';
 
 export type TutorialStatus = 'pending' | 'completed' | 'skipped';
 export type TutorialOutcome = 'completed' | 'skipped';
-/** How a tutorial run ended: played to the end, dismissed with Skip, or left for another mode. */
+/** How a tutorial run ended: played to the end, dismissed with Skip, or left unfinished. */
 export type TutorialEndReason = 'completed' | 'skipped' | 'left';
 
-/** What is remembered for each way a run can end: leaving mid-way counts as dismissing the tutorial. */
-export function outcomeForEnd(end: TutorialEndReason): TutorialOutcome {
-  return end === 'completed' ? 'completed' : 'skipped';
+/** A run is remembered only when finished or explicitly skipped; leaving mid-way stays eligible to resume. */
+export function outcomeForEnd(end: TutorialEndReason): TutorialOutcome | null {
+  return end === 'left' ? null : end;
 }
 
 export type OnboardingResponse = { readonly status: 'ok'; readonly tutorial: TutorialStatus };
@@ -129,7 +129,7 @@ export async function handleRecordOnboarding(deps: OnboardingHandlerDeps, bodyTe
 // -------------------------------------------------------------------- decision
 
 export type AutoStartInput = {
-  /** This browser already finished or dismissed the tutorial (or an older build recorded that it was shown). */
+  /** This browser has a completion record, used for guests and when the account lookup is unavailable. */
   readonly seenOnThisDevice: boolean;
   /** Who is playing: only signed-in players have a server record. */
   readonly identity: 'authenticated' | 'guest' | 'unknown';
@@ -138,13 +138,14 @@ export type AutoStartInput = {
 };
 
 /**
- * Whether the tutorial should start by itself. Only a first-time player sees it: a finished or dismissed tutorial on
- * either this device or the player's account ends the automatic tutorial for good. If the server cannot be reached
+ * Whether the tutorial should start by itself. The account record is authoritative when signed in; the device record
+ * decides for guests and when the server cannot be reached. A finished or dismissed tutorial ends auto-start. If the server cannot be reached
  * the device record decides (an unreachable server never blocks play, and never nags a returning player twice
  * on the same device).
  */
 export function shouldAutoStartTutorial(input: AutoStartInput): boolean {
-  if (input.seenOnThisDevice) return false;
-  if (input.identity === 'authenticated' && (input.server === 'completed' || input.server === 'skipped')) return false;
-  return true;
+  if (input.identity === 'authenticated' && input.server !== 'unavailable') {
+    return input.server === 'pending';
+  }
+  return !input.seenOnThisDevice;
 }

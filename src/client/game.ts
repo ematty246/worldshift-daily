@@ -149,7 +149,6 @@ function startGame(app: HTMLElement, challenge: DailyChallenge, settings: Settin
   const startTutorial = (): void => {
     world.selection.clear();
     tutorial.start();
-    prefs.markTutorialSeen();
   };
   // First-time players only: this device's record, plus the player's account when signed in. The board must still be the
   // untouched opening puzzle when the answer arrives, so a player who already started playing is never interrupted.

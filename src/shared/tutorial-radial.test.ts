@@ -13,6 +13,22 @@ function accept(state: PuzzleState, action: PuzzleAction): PuzzleState {
 void describe('phone tutorial (radial controls)', () => {
   const ids = RADIAL_TUTORIAL_STEPS.map((step) => step.id);
 
+  void it('restores the original 20-step desktop and mobile sequences', () => {
+    const desktop = TUTORIAL_STEPS.map((step) => step.id);
+    assert.deepEqual(desktop, [
+      'welcome', 'moves', 'restored', 'camera', 'compass', 'select', 'info', 'info-back',
+      'destinations', 'turns', 'move', 'select-haven', 'rotate', 'connections', 'undo',
+      'reset', 'tools', 'topbar', 'modes', 'done',
+    ]);
+    assert.deepEqual(ids, [
+      'welcome', 'moves', 'restored', 'camera', 'select', 'radial-intro', 'radial-moves',
+      'radial-turns', 'info', 'info-back', 'move', 'select-haven', 'rotate', 'connections',
+      'radial-focus', 'radial-visit', 'undo', 'reset', 'tools', 'done',
+    ]);
+    assert.equal(TUTORIAL_STEPS.length, 20);
+    assert.equal(RADIAL_TUTORIAL_STEPS.length, 20);
+  });
+
   void it('guides selection, the radial controls, move, both turns, information, focus, explore and finishing', () => {
     for (const required of ['select', 'radial-intro', 'radial-moves', 'radial-turns', 'info', 'info-back', 'move', 'select-haven', 'rotate', 'radial-focus', 'radial-visit', 'undo', 'done']) {
       assert.ok(ids.includes(required), required);

@@ -94,7 +94,8 @@ export class SettingsSync implements SettingsSink {
           // The saved copy, with anything this device chose that has not been delivered yet laid on top.
           writeLocalSettings(applyPatch(result.value.settings, pending));
         } else {
-          // First time on the server: what this device had saved becomes the account's settings.
+          // Bootstrap only actual local choices. Defaults are not player intent and must never
+          // race a later read of an existing account's settings (for example after a timeout).
           this.queue.enqueue(changedFromDefaults(readLocalSettings()));
         }
       }

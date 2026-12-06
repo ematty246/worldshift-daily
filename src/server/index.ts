@@ -26,6 +26,9 @@ app.route('/api/archive', archive);
 app.route('/api/practice', practice);
 app.route('/api/privacy', privacy);
 for (const route of ['player', 'progress', 'leaderboard', 'community', 'stats', 'settings', 'onboarding']) {
+  // The route roots (for example GET /api/player and GET /api/progress) are
+  // used directly by the client; protect them as well as any nested paths.
+  app.use('/api/' + route, protectPlayer);
   app.use('/api/' + route + '/*', protectPlayer);
 }
 app.route('/api/player', player);
