@@ -32,7 +32,7 @@ export type DailyServiceOptions = {
   /** Maximum cached days (default 4: today, tomorrow and a little slack). */
   readonly capacity?: number;
   /** Injectable for tests. */
-  readonly generate?: (date: string) => DailyGeneration;
+  readonly generate?: (date: string) => DailyGeneration | Promise<DailyGeneration>;
 };
 
 export class DailyService {
@@ -41,7 +41,7 @@ export class DailyService {
   private readonly now: () => number;
   private readonly launch: DailyDate;
   private readonly capacity: number;
-  private readonly generate: (date: string) => DailyGeneration;
+  private readonly generate: (date: string) => DailyGeneration | Promise<DailyGeneration>;
   private counters = { hits: 0, misses: 0, generations: 0, joins: 0 };
 
   constructor(options: DailyServiceOptions = {}) {

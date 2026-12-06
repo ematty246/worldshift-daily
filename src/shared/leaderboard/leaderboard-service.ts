@@ -99,7 +99,7 @@ export class LeaderboardService {
     this.kv = options.kv;
     this.now = options.now ?? (() => Date.now());
     this.launch = resolveLaunchDate(options.launchDate ?? DEFAULT_LAUNCH_DATE);
-    this.capacity = Math.max(1, options.cacheCapacity ?? 64);
+    this.capacity = Math.max(0, options.cacheCapacity ?? 64);
     this.openTtl = options.openTtlMs ?? 5000;
     this.closedTtl = options.closedTtlMs ?? 600_000;
     this.log = options.log ?? ((line) => console.info(line));

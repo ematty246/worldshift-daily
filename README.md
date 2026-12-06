@@ -123,7 +123,7 @@ Resources are drawn in five colours (electricity, water, food, materials, ecolog
 
 ## A new world every day
 
-- **One puzzle for everyone.** The daily puzzle is generated deterministically from the UTC date, so every player in every subreddit sees the same board. A header countdown shows when the next challenge arrives at 00:00 UTC.
+- **One puzzle for everyone.** The server generates one board per UTC date across all subreddits. A header countdown shows when the next challenge arrives at 00:00 UTC.
 - **Always solvable.** The generator scrambles a restored world, then verifies a solution within the ten-move budget before accepting it. If generation ever failed, a pre-verified fallback puzzle for the day's difficulty is used instead.
 - **A weekly rhythm of difficulty (UTC):**
 
@@ -400,7 +400,17 @@ Only optimisations present in the code are listed here, and no frame-rate figure
 
 **Sharing.** Sharing is initiated by the player. The app never posts or comments on a player's behalf. Moderators can create the game post from the subreddit menu, and a post is created when the app is installed.
 
-**Known compliance gap: account deletion.** The code does not currently delete a player's stored records when they delete their Reddit account or ask for their data to be removed, and the app registers no handler for that. Data is keyed by Reddit user id, so a deletion routine would need to remove every record listed above and the display-name entry. Until this is implemented and verified against Reddit's current developer requirements, this README does not claim full data-deletion compliance.
+### Erasing player data
+
+Use **Erase my WorldShift data** in the subreddit menu and type **ERASE**. The app uses the requesting Reddit account. Erasure ends its game sessions immediately and queues cleanup in that installation. An existing tab cannot submit an old save or rebuild statistics after erasure. A player who still has a Reddit account can reopen the game after cleanup to start fresh.
+
+For a verified Reddit account deletion, a moderator can use **Process a confirmed Reddit account deletion**, enter the supplied account ID and confirm the request. Verify the deletion independently first. The handler rechecks the moderator’s identity and refuses a target that Reddit can still resolve. Process verified requests in each installation that stored the account.
+
+The Devvit Web 0.15.6 configuration schema supports post and comment deletion triggers. It has no account-deletion trigger. WorldShift uses Devvit Scheduler, Redis transactions and Reddit account lookups. A minute-based task processes bounded batches of due work. Active accounts are due for a lookup daily. An unavailable account is checked again over 30 days. A successful lookup restores eligibility. An exception leaves the record for retry. Reddit can also return an unavailable result for suspension, so a suspension lasting through the retention window can result in data removal. A service outage or a processing backlog can delay cleanup. [Devvit Rules](https://developers.reddit.com/docs/devvit_rules#enable-and-respect-user-deletions) · [Devvit Scheduler](https://developers.reddit.com/docs/capabilities/server/scheduler)
+
+The worker removes account-owned profiles, preferences, tutorial state, session and practice indexes, daily/archive/practice attempts and results, competitive entries, weekly contributions, statistics, streaks and achievements. It removes the member from daily and weekly rankings, medal fields and the username/avatar directory. It subtracts each recorded community contribution once. Cleanup and cursor advancement commit together. Erasure also removes its own account state and work-queue entry. Anonymous community counters may remain temporarily cached in server memory.
+
+**Migration limits.** The worker discovers returning players and scans the older display, daily, weekly and medal indexes. Devvit Redis has no supported keyspace scan. A pre-upgrade account with only private keys and no discoverable index entry requires its ID from a verified request, a returning session or Reddit-assisted inventory. Pre-upgrade practice records orphaned by an interrupted index write expire under their original 30-day TTL. New practice writes index the puzzle in the same transaction. Confirm the sweep and both menu flows in a private Devvit installation before release. [Devvit Redis](https://developers.reddit.com/docs/capabilities/server/redis)
 
 ---
 
@@ -427,7 +437,18 @@ npm run launch         # deploy + production check, then devvit publish
 - **Install** adds an uploaded version to a specific subreddit, for example a test subreddit. Installing creates the game post.
 - **Publish** (`devvit publish`, run by `launch`) submits the app for review to appear in the public Reddit App Directory.
 
-**Configuration.** There is nothing to configure for normal use. Optionally, the server reads `WORLDSHIFT_LAUNCH_DATE` (a `YYYY-MM-DD` date) to override the date of Challenge #1; otherwise it is 2026-12-02. Two moderator menu items exist: **Create a new post**, and **Example form**, which is a leftover from the Devvit starter template and has no function in the game.
+### Configure daily generation before rollout
+
+1. Confirm the production rollout date in UTC. The current `FIRST_SECURE_DAY` in `src/server/core/daily-seed.ts` is **2026-12-07**. Upgrade all live installations before that day starts. If the old build has already served that day, move the boundary to the next unreleased UTC day and extend the legacy regression fixture before the first rollout. Once a keyed board has been released, keep the boundary fixed.
+2. In the repository root, run `npm run login`, `npm run build` and `npm run check:production`. Register the new settings declaration with `npx devvit upload`. If Devvit requires an installation to list the setting, install the uploaded build in the private test subreddit first.
+3. Run `npx devvit settings list`. Confirm that the app lists `dailySeedKeyV1` as a secret of type `STRING`.
+4. Generate 32 cryptographically random bytes and retain their 64-character hexadecimal encoding in a password manager. For example, in a local PowerShell session with clipboard history and sync disabled, run `node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))" | Set-Clipboard` and save the value in the vault.
+5. In a private terminal with recording, transcription and debug logging disabled, run `npx devvit settings set dailySeedKeyV1`. Paste the value at the interactive prompt. The pinned CLI echoes input. Wait for its success message, clear the clipboard with `Set-Clipboard -Value ''`, and close the private terminal. Keep the value out of command arguments, files and issue reports.
+6. Upgrade the live installations to this version before the cutoff. The first keyed daily should load and, after UTC rollover, its archive entry should show the same board and medal thresholds. A missing or invalid key causes a generation error. Restore the original vault value if configuration is lost.
+
+The existing public `puzzle.seed` remains the renderer and replay identifier. The server derives separate HMAC-SHA-256 inputs for target scheduling and scrambling. Replacing the v1 key would change released boards. A future rotation requires a new secret setting and a second date boundary, with v1 retained for archive and saved-game replay. [Devvit settings and secrets](https://developers.reddit.com/docs/capabilities/server/settings-and-secrets)
+
+The optional `WORLDSHIFT_LAUNCH_DATE` controls challenge numbering and defaults to 2026-12-02.
 
 ---
 
@@ -437,7 +458,7 @@ Results of the final verification run for this README:
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Unit tests | `npm run test:unit` | 1,057 tests in 223 suites: 1,057 passed, 0 failed, 0 skipped |
+| Unit tests | `npm run test:unit` | 1,064 tests in 223 suites: 1,064 passed, 0 failed, 0 skipped |
 | Type-check | `npm run test:types` | Passed with no errors |
 | Lint | `npm run lint` | Passed with no errors |
 | Production build | `npm run build` | Succeeded (with the standard large-bundle notice for the Three.js game chunk) |
@@ -455,14 +476,7 @@ What each kind of test covers:
 
 The project's own code is BSD-3-Clause (see `LICENSE`). Island terrain, buildings, bridges, resource connectors, weather and effects are built procedurally in code. Music and interface sounds are synthesised at runtime (`src/client/audio/Synth.ts`, `MusicEngine.ts`). No web fonts or remote assets are loaded.
 
-**3D models** (21 files in `src/client/public/models/`): CC0 (public domain) assets.
-
-- People, deer and eagle: Quaternius.
-- Cars, trucks and tractors: Kenney (Car Kit).
-
-**Sound clips** (34 short mono MP3 files in `src/client/public/audio/`): processed excerpts of CC0 recordings hosted on OpenGameArt. Credit is given although CC0 does not require it, to: rubberduck, thimras, kresiek-the-furry, isaiah658, wolfgang, starninjas, sketchman3, randommind, bart, ggbotnet, spring-spring, wuxiascrub and syncopika.
-
-**Provenance note.** These credits come from the project's development notes. The detailed per-file manifest that listed each source page and licence check is no longer in the repository, and the individual source pages were not re-checked for this README. Restoring that manifest, or re-verifying each page, is recommended before relying on this list for formal licence compliance.
+The asset audit recovered the original source records for all 21 bundled models and 34 sound clips. The notices identify each creator, source page, licence and modification. They include the upstream recording for the wind loop and the creator credits requested on individual audio pages. [Third-party asset notices](THIRD_PARTY_NOTICES.md)
 
 ---
 
@@ -478,10 +492,7 @@ Questions, bug reports and suggestions are welcome. The quickest route is to mes
 
 Other known limitations:
 
-- Account and data deletion is not yet implemented (see [Data handling, privacy and Devvit compliance](#data-handling-privacy-and-devvit-compliance)).
-- The starter template's **Example form** moderator menu item has not been removed.
 - Leaderboards and community totals are per subreddit installation, not global.
-- The per-file asset licence manifest needs to be restored (see [Asset credits and licensing](#asset-credits-and-licensing)).
 - Testing on physical phones has been verified.
 - Elevator interior footage is represented here only by the observation-room view of Haven's guided tour.
 

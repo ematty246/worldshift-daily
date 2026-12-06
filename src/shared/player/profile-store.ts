@@ -27,7 +27,7 @@ export type PlayerProfileStore = {
 /** The subset of Devvit's `redis` client this store needs (injectable for tests). */
 export type ProfileRedis = {
   hGetAll(key: string): Promise<Record<string, string>>;
-  hSetNX(key: string, field: string, value: string): Promise<number>;
+  hSetNX(key: string, field: string, value: string): Promise<unknown>;
 };
 
 function fromHash(userId: string, hash: Record<string, string>): PlayerProfile | null {

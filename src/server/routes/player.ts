@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { playerWrite } from '../core/privacy-write';
 import { redis } from '@devvit/web/server';
 import { defaultPlayerLimiter, handleCurrentPlayer } from '../../shared/player/player-handlers';
 import { RedisProfileStore } from '../../shared/player/profile-store';
@@ -11,7 +12,10 @@ import { devvitIdentity } from '../core/identity';
  */
 
 const limiter = defaultPlayerLimiter(() => Date.now());
-const profiles = new RedisProfileStore(redis);
+const profiles = new RedisProfileStore({
+  hGetAll: (key) => redis.hGetAll(key),
+  hSetNX: (key, field, value) => playerWrite((tx) => tx.hSetNX(key, field, value)),
+});
 
 export const player = new Hono();
 

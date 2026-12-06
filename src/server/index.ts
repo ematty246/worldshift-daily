@@ -1,9 +1,9 @@
 import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
 import { createServer, getServerPort } from '@devvit/web/server';
-import { daily, warmDailyChallenges } from './routes/daily';
-import { archive, practice, warmArchive } from './routes/modes';
-import { forms } from './routes/forms';
+import { daily } from './routes/daily';
+import { archive, practice } from './routes/modes';
+import { privacy, privacyTasks, protectPlayer } from './routes/privacy';
 import { player } from './routes/player';
 import { community } from './routes/community';
 import { leaderboard } from './routes/leaderboard';
@@ -18,12 +18,16 @@ const app = new Hono();
 const internal = new Hono();
 
 internal.route('/menu', menu);
-internal.route('/form', forms);
+internal.route('/privacy', privacyTasks);
 internal.route('/triggers', triggers);
 
 app.route('/api/daily', daily);
 app.route('/api/archive', archive);
 app.route('/api/practice', practice);
+app.route('/api/privacy', privacy);
+for (const route of ['player', 'progress', 'leaderboard', 'community', 'stats', 'settings', 'onboarding']) {
+  app.use('/api/' + route + '/*', protectPlayer);
+}
 app.route('/api/player', player);
 app.route('/api/progress', progress);
 app.route('/api/leaderboard', leaderboard);
@@ -40,6 +44,3 @@ serve({
   createServer,
   port: getServerPort(),
 });
-
-warmDailyChallenges();
-warmArchive();

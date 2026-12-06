@@ -1,3 +1,4 @@
+import { accountFetch } from '../player/account-fetch';
 import { loadMode } from '../../shared/modes/mode-load';
 import { ONBOARDING_ENDPOINT, outcomeForEnd, parseOnboardingResponse, shouldAutoStartTutorial, type AutoStartInput, type TutorialOutcome } from '../../shared/onboarding/onboarding';
 import type { TutorialEnd } from '../game/TutorialController';
@@ -85,7 +86,7 @@ export class OnboardingController {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), SAVE_TIMEOUT_MS);
     try {
-      const response = await fetch(ONBOARDING_ENDPOINT, {
+      const response = await accountFetch(ONBOARDING_ENDPOINT, {
         method: 'POST',
         cache: 'no-store',
         signal: controller.signal,

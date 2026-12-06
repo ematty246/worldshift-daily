@@ -1,6 +1,15 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
   "name": "worldshift-daily",
+  "settings": {
+    "global": {
+      "dailySeedKeyV1": {
+        "type": "string",
+        "label": "Daily puzzle generation key v1",
+        "isSecret": true
+      }
+    }
+  },
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -27,16 +36,22 @@
         "endpoint": "/internal/menu/post-create"
       },
       {
-        "label": "Example form",
-        "description": "Show a simple form",
+        "label": "Erase my WorldShift data",
+        "location": "subreddit",
+        "forUserType": "user",
+        "endpoint": "/internal/privacy/request"
+      },
+      {
+        "label": "Process a confirmed Reddit account deletion",
         "location": "subreddit",
         "forUserType": "moderator",
-        "endpoint": "/internal/menu/example-form"
+        "endpoint": "/internal/privacy/mod-request"
       }
     ]
   },
   "forms": {
-    "exampleForm": "/internal/form/example-submit"
+    "erasePlayer": "/internal/privacy/confirm",
+    "eraseConfirmedAccount": "/internal/privacy/mod-confirm"
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"
@@ -44,5 +59,16 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch"
+  },
+  "scheduler": {
+    "tasks": {
+      "privacy-sweep": {
+        "endpoint": "/internal/privacy/sweep",
+        "cron": "* * * * *"
+      }
+    }
+  },
+  "dev": {
+    "subreddit": "worldshift_daily_dev2"
   }
 }

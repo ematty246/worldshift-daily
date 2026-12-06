@@ -85,7 +85,18 @@ export type DailyPuzzleSecret = {
 
 export type DailyGeneration = { readonly puzzle: DailyPuzzle; readonly secret: DailyPuzzleSecret };
 
+export type GenerationSeeds = {
+  readonly scramble: (date: DailyDate) => string;
+  readonly targets: (block: number) => string;
+};
+
+const legacySeeds: GenerationSeeds = {
+  scramble: dailySeed,
+  targets: (block) => `worldshift:${DAILY_GENERATOR_VERSION}:targets:${block}`,
+};
+
 export type GenerateOptions = {
+  readonly seedsForDay?: (date: DailyDate) => GenerationSeeds | undefined;
   readonly resources?: ResourceConfiguration;
   readonly restoredBoards?: readonly BoardKey[];
   /** For tests: force the fallback path by allowing zero attempts. */
@@ -139,8 +150,8 @@ function shuffled<T>(items: readonly T[], rng: SeededRandom): T[] {
  * from different families. The first entry of each later pass is swapped away
  * from the previous pass's last family.
  */
-function blockSchedule(block: number, restored: readonly BoardKey[]): { index: number; family: number }[] {
-  const rng = new SeededRandom(`worldshift:${DAILY_GENERATOR_VERSION}:targets:${block}`);
+function blockSchedule(block: number, restored: readonly BoardKey[], seeds: GenerationSeeds): { index: number; family: number }[] {
+  const rng = new SeededRandom(seeds.targets(block));
   const groups = families(restored).map((members) => shuffled(members, rng));
   const passes = Math.max(...groups.map((g) => g.length));
   const schedule: { index: number; family: number }[] = [];
@@ -170,12 +181,12 @@ function blockSchedule(block: number, restored: readonly BoardKey[]): { index: n
  * Each block depends only on itself and the previous block's (unadjusted) last
  * entry, so there is no recursion over history.
  */
-export function targetIndexForDay(dayNumber: number, restored: readonly BoardKey[]): number {
+export function targetIndexForDay(dayNumber: number, restored: readonly BoardKey[], seeds = legacySeeds): number {
   const count = restored.length;
   const block = Math.floor(dayNumber / count);
   const position = dayNumber - block * count;
-  const schedule = blockSchedule(block, restored);
-  const previousLast = blockSchedule(block - 1, restored).at(-1)?.family;
+  const schedule = blockSchedule(block, restored, seeds);
+  const previousLast = blockSchedule(block - 1, restored, seeds).at(-1)?.family;
   // The swap touches only the first two entries of the first pass, never a block's last entry.
   if (schedule.length > 1 && schedule[0]?.family === previousLast) {
     const first = schedule[0];
@@ -324,16 +335,16 @@ const coreCache = new Map<string, CoreCandidate | null>();
  * day without recursion. Memoised (bounded) because neighbouring days share
  * most of their lookback window.
  */
-function coreCandidate(dayNumber: number, restoredList: readonly BoardKey[], resources: ResourceConfiguration): CoreCandidate | null {
-  const cacheKey = `${resources.id}:${dayNumber}:${restoredList.length}`;
+function coreCandidate(date: DailyDate, restoredList: readonly BoardKey[], resources: ResourceConfiguration, seeds: GenerationSeeds): CoreCandidate | null {
+  const seed = seeds.scramble(date);
+  const cacheKey = `${resources.id}:${seed}:${restoredList.length}`;
   if (coreCache.has(cacheKey)) return coreCache.get(cacheKey) ?? null;
-  const date = toDailyDate(new Date(dayNumber * 86_400_000));
   const rule = DIFFICULTY_RULES[difficultyForDate(date)];
   const restored = new Set(restoredList);
-  const target = restoredList[targetIndexForDay(dayNumber, restoredList)] ?? restoredList[0] ?? '';
+  const target = restoredList[targetIndexForDay(date.dayNumber, restoredList, seeds)] ?? restoredList[0] ?? '';
   let result: CoreCandidate | null = null;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS && !result; attempt += 1) {
-    const rng = new SeededRandom(`${dailySeed(date)}:attempt:${attempt}`);
+    const rng = new SeededRandom(`${seed}:attempt:${attempt}`);
     const length = rng.int(rule.scramble[0], rule.scramble[1]);
     const candidate = scramble(target, length, rng, restored);
     if (!candidate) continue;
@@ -347,10 +358,11 @@ function coreCandidate(dayNumber: number, restoredList: readonly BoardKey[], res
   return result;
 }
 
-function recentStarts(dayNumber: number, restoredList: readonly BoardKey[], resources: ResourceConfiguration): Set<BoardKey> {
+function recentStarts(dayNumber: number, restoredList: readonly BoardKey[], resources: ResourceConfiguration, seedsForDay: GenerateOptions['seedsForDay']): Set<BoardKey> {
   const starts = new Set<BoardKey>();
   for (let back = 1; back <= REPEAT_LOOKBACK_DAYS; back += 1) {
-    const core = coreCandidate(dayNumber - back, restoredList, resources);
+    const date = toDailyDate(new Date((dayNumber - back) * 86_400_000));
+    const core = coreCandidate(date, restoredList, resources, seedsForDay?.(date) ?? legacySeeds);
     if (core) starts.add(core.start);
   }
   return starts;
@@ -362,14 +374,15 @@ export function generateDailyPuzzle(input: string | Date, options: GenerateOptio
   const restoredList = options.restoredBoards ?? RESTORED_BOARDS_V1;
   const restored = new Set(restoredList);
   const date = toDailyDate(input);
+  const seeds = options.seedsForDay?.(date) ?? legacySeeds;
   const difficulty = difficultyForDate(date);
   const rule = DIFFICULTY_RULES[difficulty];
-  const target = restoredList[targetIndexForDay(date.dayNumber, restoredList)] ?? restoredList[0];
+  const target = restoredList[targetIndexForDay(date.dayNumber, restoredList, seeds)] ?? restoredList[0];
   if (target === undefined) throw new Error('No restored boards to build from');
-  const seed = dailySeed(date);
+  const seed = seeds.scramble(date);
   const maxAttempts = options.maxAttempts ?? MAX_ATTEMPTS;
   // Starting boards the previous days would use (history-free, so no recursion).
-  const recent = options.maxAttempts === undefined ? recentStarts(date.dayNumber, restoredList, resources) : new Set<BoardKey>();
+  const recent = options.maxAttempts === undefined ? recentStarts(date.dayNumber, restoredList, resources, options.seedsForDay) : new Set<BoardKey>();
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const rng = new SeededRandom(`${seed}:attempt:${attempt}`);

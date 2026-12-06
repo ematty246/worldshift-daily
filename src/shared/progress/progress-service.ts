@@ -459,7 +459,7 @@ export class ProgressService {
             outcome: replay.outcome,
           };
           const writes: KvWrite[] = [{ key: attemptKey, value: JSON.stringify(next), ttlSeconds: attemptTtl }];
-          const zadds: KvZAdd[] = [];
+          const zadds: KvZAdd[] = practice ? [{ key: playerKeys.practiceIndex(userId), member: puzzleId, score: nowMs }] : [];
           const hsets: KvHSet[] = [];
           const hincrs: KvHIncr[] = [];
           // A completion is the step from an unfinished attempt to a restored one. Reset and Play Again only
@@ -549,7 +549,7 @@ export class ProgressService {
         if (view && (view.change === 'created' || view.change === 'improved') && dated && week) this.leaderboard?.invalidate(dated, week);
         if (box.communityChanged && dated) this.community?.invalidate(dated);
         if (view && view.change !== 'none') this.log(`[competitive] date=${view.entry?.date ?? dated ?? '?'} change=${view.change} moves=${replay.movesUsed} best=${view.entry?.bestMovesUsed ?? '-'} medal=${view.entry?.bestMedal ?? '-'}`);
-        await this.afterSave(userId, mode, puzzleId, ref, nowMs);
+        await this.afterSave(userId, mode, puzzleId, ref);
         if (early.length > 0) return { ...settled, unlocked: [...new Set([...early, ...settled.unlocked])] };
       }
       return settled;
@@ -559,14 +559,13 @@ export class ProgressService {
   }
 
   /** Resume pointers and the practice bound. Best effort: a failure here never fails the save. */
-  private async afterSave(userId: string, mode: GameMode, puzzleId: string, ref: PuzzleRef, nowMs: number): Promise<void> {
+  private async afterSave(userId: string, mode: GameMode, puzzleId: string, ref: PuzzleRef): Promise<void> {
     try {
       const pointers: Record<string, string> = { last: `${mode}|${puzzleId}` };
       if (ref.kind === 'practice') pointers[`practice:${ref.difficulty}`] = puzzleId;
       await this.kv.hSet(playerKeys.session(userId), pointers);
       if (ref.kind !== 'practice') return;
       const index = playerKeys.practiceIndex(userId);
-      await this.kv.zAdd(index, puzzleId, nowMs);
       await this.kv.expire(index, PRACTICE_TTL_SECONDS);
       const members = await this.kv.zMembers(index);
       const evicted = members.slice(0, Math.max(0, members.length - this.practiceKeep));

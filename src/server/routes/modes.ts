@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import { DEFAULT_LAUNCH_DATE } from '../../shared/daily/daily-challenge';
 import { handleArchiveChallenge, handleArchiveList, handlePractice, type HandlerResponse } from '../../shared/modes/mode-handlers';
 import { ModeService } from '../../shared/modes/mode-service';
+import { generateReleasedDaily } from '../core/daily-generation';
 import { currentRateSubject } from '../core/identity';
 
 /**
@@ -26,19 +27,12 @@ function readLaunchDate(): string {
   }
 }
 
-export const modeService = new ModeService({ launchDate: readLaunchDate() });
+export const modeService = new ModeService({ launchDate: readLaunchDate(), generateDaily: generateReleasedDaily });
 
 function send(c: Context, response: HandlerResponse): Response {
   const headers: Readonly<Record<string, string>> = response.headers ?? {};
   for (const [name, value] of Object.entries(headers)) c.header(name, value);
   return c.json(response.body, response.status === 200 ? 200 : response.status === 400 ? 400 : response.status === 403 ? 403 : response.status === 404 ? 404 : response.status === 409 ? 409 : response.status === 429 ? 429 : 500);
-}
-
-/** Pre-generates the newest archive days in the background after startup. Failures are logged, never fatal. */
-export function warmArchive(): void {
-  setTimeout(() => {
-    modeService.warm().catch((error: unknown) => console.error('Archive warm-up failed:', error));
-  }, 0);
 }
 
 export const archive = new Hono();

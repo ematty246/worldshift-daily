@@ -13,7 +13,7 @@ import { modeService } from './modes';
  * instance's cached pages after each write.
  */
 
-export const leaderboardService = new LeaderboardService({ kv: devvitProgressKV, launchDate: modeService.launchDate.key });
+export const leaderboardService = new LeaderboardService({ kv: devvitProgressKV, launchDate: modeService.launchDate.key, cacheCapacity: 0 });
 const deps = { source: devvitIdentity, service: leaderboardService, limiter: defaultLeaderboardLimiter(() => Date.now()) };
 
 function send(c: Context, response: HandlerResponse): Response {

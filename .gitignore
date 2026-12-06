@@ -1,11 +1,23 @@
 # Dependencies and build output
 node_modules
 dist
+*.tsbuildinfo
+coverage/
+.vite/
+/tmp/
+/temp/
+*.tmp
+*.swp
 
 # Secrets and local settings
 .env
 .env.*
-.claude/settings.local.json
+.claude/
+.devvit/
+*.pem
+*.key
+*.p12
+.npmrc.local
 
 # OS and editor files
 .DS_Store

@@ -10,6 +10,12 @@ import { glyphShapes } from './ResourceGlyphs';
 import { PORT_MOUNT_RADIUS, yawFor } from './ResourcePort';
 
 const PAD_CENTER_Z = 0.16;
+/** Resource symbols stand upright above the ring, centred on it, clear of the connector hardware. */
+const GLYPH_SCALE = 0.4; // was 0.34 (+18%)
+const BEACON_Y = 0.3;
+const GLYPH_Y = 0.4;
+const camLocal = new THREE.Vector3();
+const parentInverse = new THREE.Matrix4();
 
 /** Physical connector hardware, distinct per resource so ports read without colour. */
 function buildConnector(f: PropFrame, resource: ResourceType): void {
@@ -88,13 +94,23 @@ export class PortView {
     this.status = spec.status;
     const glyphGeometry = renderer.glyphGeometry(spec.resource);
     this.glyph = new THREE.Mesh(glyphGeometry, renderer.glyphMaterial(spec.resource, false));
-    // Static (non-spinning) glyph on a dark badge: readable at the default camera distance.
-    this.glyph.scale.setScalar(0.34);
-    this.glyph.position.y = 0.05;
+    // Upright symbol that turns about its own vertical axis to face the camera, so it stays readable
+    // however the island is moved or rotated. The matrix is recomposed in onBeforeRender (no extra meshes).
+    this.glyph.scale.setScalar(GLYPH_SCALE);
+    this.glyph.position.y = GLYPH_Y;
+    this.glyph.onBeforeRender = (_renderer, _scene, camera): void => {
+      const parent = this.glyph.parent;
+      if (!parent) return;
+      parentInverse.copy(parent.matrixWorld).invert();
+      camLocal.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(parentInverse);
+      this.glyph.rotation.y = Math.atan2(camLocal.x, camLocal.z - PAD_CENTER_Z);
+      this.glyph.updateMatrix();
+      this.glyph.matrixWorld.multiplyMatrices(parent.matrixWorld, this.glyph.matrix);
+    };
     const plinthTop = new THREE.Mesh(renderer.plinthGeometry, renderer.plinthMaterial);
-    plinthTop.scale.set(0.27, 1, 0.27);
+    plinthTop.scale.set(0.22, 1, 0.22);
     this.beacon.add(plinthTop, this.glyph);
-    this.beacon.position.set(0, 0.2, -0.02);
+    this.beacon.position.set(0, BEACON_Y, PAD_CENTER_Z);
 
     this.ring = new THREE.Mesh(renderer.ringGeometry, renderer.lookFor(spec.resource, this.status).ring);
     this.ring.position.set(0, 0.05, PAD_CENTER_Z);
@@ -136,7 +152,7 @@ export class PortView {
 
   update(dt: number): void {
     this.lift = damp(this.lift, this.highlighted ? 1 : 0, 9, dt);
-    this.beacon.position.y = 0.2 + this.lift * 0.16;
+    this.beacon.position.y = BEACON_Y + this.lift * 0.12;
     this.beacon.scale.setScalar(1 + this.lift * 0.25);
     if (this.spin !== 0) this.dashes.rotation.y += dt * this.spin;
   }
@@ -201,7 +217,8 @@ export class PortRenderer {
         bevelSize: 0.02,
         bevelSegments: 1,
       });
-      raw.rotateX(-Math.PI / 2);
+      // Upright (shape plane faces +Z), centred through its thickness so it can turn about its middle.
+      raw.translate(0, 0, -0.09);
       geometry = normalizeGeometry(raw);
       raw.dispose();
       this.glyphs.set(resource, geometry);

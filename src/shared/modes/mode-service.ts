@@ -49,7 +49,7 @@ export type ModeServiceOptions = {
   readonly archiveCapacity?: number;
   readonly practiceCapacity?: number;
   /** Injectable for tests. */
-  readonly generateDaily?: (date: string) => DailyGeneration;
+  readonly generateDaily?: (date: string) => DailyGeneration | Promise<DailyGeneration>;
   readonly generatePractice?: (difficulty: DailyDifficulty, code: string) => PracticeGeneration;
   readonly randomCode?: () => string;
   readonly limiter?: RateLimiter;

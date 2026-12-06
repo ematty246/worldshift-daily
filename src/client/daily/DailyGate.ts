@@ -1,10 +1,11 @@
+import { accountFetch } from '../player/account-fetch';
 import type { DailyChallenge } from '../../shared/daily/daily-challenge';
 import { loadDailyChallenge, type LoadFailure } from '../../shared/daily/daily-load';
 import { h } from '../ui/dom';
 
 /** Real network call used by the game; tests inject their own. */
 export function browserFetch(url: string, init: { signal: AbortSignal; cache: 'no-store' }): Promise<Response> {
-  return fetch(url, init);
+  return accountFetch(url, init);
 }
 
 /**

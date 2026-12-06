@@ -1,3 +1,4 @@
+import { playerWrite, watchPlayerWrites } from './privacy-write';
 import { redis } from '@devvit/web/server';
 import type { KvPlan, ProgressKV, TransactOutcome } from '../../shared/progress/progress-store';
 
@@ -16,7 +17,7 @@ export const devvitProgressKV: ProgressKV = {
     return (await redis.get(key)) ?? null;
   },
   async transact(keys, plan: (values: readonly (string | null)[]) => KvPlan): Promise<TransactOutcome> {
-    const tx = await redis.watch(...keys);
+    const tx = await watchPlayerWrites(keys);
     const values = await Promise.all(keys.map(async (key) => (await redis.get(key)) ?? null));
     const decided = plan(values);
     if (!decided) {
@@ -43,23 +44,23 @@ export const devvitProgressKV: ProgressKV = {
     return (await redis.hGet(key, field)) ?? null;
   },
   async hSet(key, values) {
-    await redis.hSet(key, { ...values });
+    await playerWrite((tx) => tx.hSet(key, { ...values }));
   },
   async zAdd(key, member, score) {
-    await redis.zAdd(key, { member, score });
+    await playerWrite((tx) => tx.zAdd(key, { member, score }));
   },
   async zMembers(key) {
     const entries = await redis.zRange(key, 0, -1, { by: 'rank' });
     return entries.map((entry) => entry.member);
   },
   async zRem(key, members) {
-    if (members.length > 0) await redis.zRem(key, [...members]);
+    if (members.length > 0) await playerWrite((tx) => tx.zRem(key, [...members]));
   },
   async del(keys) {
-    if (keys.length > 0) await redis.del(...keys);
+    if (keys.length > 0) await playerWrite((tx) => tx.del(...keys));
   },
   async expire(key, seconds) {
-    await redis.expire(key, seconds);
+    await playerWrite((tx) => tx.expire(key, seconds));
   },
   async mGet(keys) {
     return keys.length === 0 ? [] : await redis.mGet([...keys]);

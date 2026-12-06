@@ -1,3 +1,4 @@
+import { accountFetch } from '../player/account-fetch';
 import { loadMode } from '../../shared/modes/mode-load';
 import { SettingsQueue, type SendResult } from '../../shared/settings/settings-queue';
 import { SETTINGS_ENDPOINT, applyPatch, changedFromDefaults, parseSettingsPatchValue, parseSettingsResponse, type SettingsPatch } from '../../shared/settings/settings';
@@ -31,7 +32,7 @@ function writePending(pending: SettingsPatch | null): void {
 
 async function put(patch: SettingsPatch): Promise<SendResult> {
   try {
-    const response = await fetch(SETTINGS_ENDPOINT, {
+    const response = await accountFetch(SETTINGS_ENDPOINT, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),

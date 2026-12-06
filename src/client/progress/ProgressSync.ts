@@ -1,3 +1,4 @@
+import { accountFetch } from '../player/account-fetch';
 import type { PlayIdentity } from '../../shared/modes/modes';
 import type { AchievementId } from '../../shared/stats/achievement-ids';
 import {
@@ -67,7 +68,7 @@ async function request(url: string, init: { method: 'GET' | 'POST'; body?: strin
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const response = await accountFetch(url, {
       method: init.method,
       cache: 'no-store',
       signal: controller.signal,
