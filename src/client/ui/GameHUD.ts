@@ -5,8 +5,10 @@ import {
 } from '../../shared/puzzle-engine';
 import {
   DIRECTION_OFFSETS,
+  RESOURCE_INFO,
   type PortDirection,
 } from '../../shared/resource-types';
+import { contextualGameplayHint } from '../../shared/gameplay-hints';
 import { ARCHETYPE_DEFINITIONS, GRID_SIZE } from '../../shared/world-layout';
 import type { QualityPreference } from '../systems/PerformanceSystem';
 import {
@@ -161,7 +163,12 @@ export class GameHUD {
   private readonly toastEl: HTMLElement;
   private readonly cleanups: (() => void)[] = [];
   private toastTimer = 0;
-  private connectionTipShown = false;
+  private readonly contextualHint: HTMLElement;
+  private readonly contextualHintText: HTMLElement;
+  private contextualHintDismissed = false;
+  private contextualHintOverride: string | null = null;
+  private contextualHintTimer = 0;
+  private flowHintShown = false;
   private meterTimer = 0;
   /** Percentage on the meter; follows the simulation once the cascade wave has played. */
   private shownPercent = 0;
@@ -427,6 +434,7 @@ export class GameHUD {
         if (openId === null && this.overlay.kind === 'modal')
           this.overlay.hide();
         this.element.classList.toggle('has-modal', openId !== null);
+        this.refreshContextualHint();
       },
     });
     const welcomeTrigger = h('button', { class: 'welcome-modal-trigger', text: 'Welcome options', attrs: { type: 'button' } });
@@ -612,6 +620,26 @@ export class GameHUD {
       class: 'toast',
       attrs: { role: 'status', 'aria-live': 'polite' },
     });
+    this.contextualHintText = h('span', { class: 'contextual-hint-text', attrs: { 'aria-live': 'polite' } });
+    const dismissHint = h('button', {
+      class: 'contextual-hint-dismiss',
+      text: '×',
+      attrs: { type: 'button', 'aria-label': 'Dismiss helpful hint', title: 'Dismiss hint' },
+    });
+    dismissHint.addEventListener('click', () => {
+      this.contextualHintDismissed = true;
+      this.contextualHint.hidden = true;
+      this.requestLayout();
+    });
+    this.contextualHint = h('aside', {
+      class: 'contextual-hint panel',
+      attrs: { 'aria-label': 'Helpful Hint', role: 'group', hidden: '' },
+    }, [
+      icon('lightbulb'),
+      h('strong', { class: 'contextual-hint-label', text: 'Helpful Hint' }),
+      this.contextualHintText,
+      dismissHint,
+    ]);
 
     this.pointerLabel = h('span', { class: 'tp-label' });
     this.pointer = h('div', { class: 'tutorial-pointer', attrs: { hidden: '', 'aria-hidden': 'true' } }, [this.pointerLabel, icon('arrow')]);
@@ -635,6 +663,7 @@ export class GameHUD {
       this.shareDialog.element,
       this.explorationHud.element,
       this.buildAudioChip(),
+      this.contextualHint,
       welcomeTrigger,
       this.toastEl,
     ]);
@@ -643,7 +672,10 @@ export class GameHUD {
     this.refreshCompass();
 
     // Any change in HUD footprint reframes the board (debounced to one measurement per frame).
-    this.layoutObserver = new ResizeObserver(() => this.requestLayout());
+    this.layoutObserver = new ResizeObserver(() => {
+      this.refreshContextualHint();
+      this.requestLayout();
+    });
     for (const part of [
       brand,
       stats,
@@ -653,6 +685,9 @@ export class GameHUD {
       this.tutorialCard.element,
       this.outcomeCard.element,
       this.dailyNotice.element,
+      this.contextualHint,
+      this.confirmDialog.element,
+      this.shareDialog.element,
       // The phone sheet opens, grows and shrinks (pages, ports): the tutorial card sits just above it, so follow it.
       this.inspector.element,
     ])
@@ -680,6 +715,7 @@ export class GameHUD {
           change.to === 'explore';
         this.element.classList.toggle('is-directed', directed);
         if (directed) this.closePopovers();
+        this.refreshContextualHint();
         this.requestLayout();
       })
     );
@@ -712,6 +748,7 @@ export class GameHUD {
           this.requestLayout();
         } else {
           this.dailyHeader.update();
+          this.setContextualHintOverride(null);
           const number = event.challenge.challengeNumber;
           this.toast(
             number > 0 ? `Daily #${number} loaded` : 'New challenge loaded',
@@ -727,6 +764,8 @@ export class GameHUD {
         this.outcomeCard.hide();
         this.outcomeCard.clearDismissal();
         this.dailyHeader.update();
+        this.setContextualHintOverride(null);
+        this.refreshContextualHint();
         this.requestLayout();
       })
     );
@@ -786,6 +825,7 @@ export class GameHUD {
       document.removeEventListener('pointerdown', onPointer, { capture: true })
     );
     this.updateMeter();
+    this.refreshContextualHint();
   }
 
   private compassGrid: HTMLElement | null = null;
@@ -1509,6 +1549,7 @@ export class GameHUD {
       OVERLAY_KINDS[opened] === 'modal';
     if (closed !== null && !swap) this.closeSurface(closed, opened === null);
     if (opened !== null) this.openSurface(opened);
+    this.refreshContextualHint();
   }
 
   private closeSurface(name: PopoverName, restoreFocus: boolean): void {
@@ -1570,6 +1611,53 @@ export class GameHUD {
   setIntroActive(active: boolean): void {
     this.audio.setIntroActive(active);
     this.element.classList.toggle('is-intro', active);
+    this.refreshContextualHint();
+  }
+
+  private refreshContextualHint(): void {
+    const visible = !this.contextualHintDismissed && !this.tutorial.active && !this.element.classList.contains('is-intro') &&
+      !this.world.director.active && !this.world.director.playingCinematic && this.overlay.open === null &&
+      this.confirmDialog.element.hidden && this.shareDialog.element.hidden &&
+      !(this.mobile.matches && this.inspector.isOpen);
+    const changedVisibility = this.contextualHint.hidden === visible;
+    this.contextualHint.hidden = !visible;
+    let changedText = false;
+    if (visible) {
+      const text = this.contextualHintOverride ?? this.currentContextualHint();
+      if (this.contextualHintText.textContent !== text) {
+        this.contextualHintText.textContent = text;
+        changedText = true;
+      }
+    }
+    if (changedVisibility || changedText) this.requestLayout();
+  }
+
+  private currentContextualHint(): string {
+    const simulation = this.world.store.evaluation.simulation;
+    const selectedId = this.snapshot.selected;
+    const island = selectedId ? this.world.store.getIsland(selectedId) : undefined;
+    const report = island ? simulation.islands.find((entry) => entry.islandId === island.id) : undefined;
+    return contextualGameplayHint({
+      restored: this.world.store.evaluation.outcome === 'restored',
+      movesRemaining: getRemainingMoves(this.game.state),
+      selected: island && report
+        ? { name: island.name, report, profile: this.world.store.resources.islands[island.archetype] }
+        : null,
+      simulation,
+    });
+  }
+
+  private setContextualHintOverride(text: string | null): void {
+    if (this.contextualHintOverride === text) return;
+    window.clearTimeout(this.contextualHintTimer);
+    this.contextualHintOverride = text;
+    if (text !== null) {
+      this.contextualHintTimer = window.setTimeout(() => {
+        this.contextualHintOverride = null;
+        this.refreshContextualHint();
+      }, 4200);
+    }
+    this.refreshContextualHint();
   }
 
   private onSelection(snapshot: SelectionSnapshot): void {
@@ -1588,6 +1676,8 @@ export class GameHUD {
     if (this.focusMode.selectionChanged(snapshot.selected)) this.leaveFocus(false);
     this.applyCompassSelection();
     this.tutorial.onSelection(snapshot.selected);
+    if (snapshot.selected !== previous) this.setContextualHintOverride(null);
+    this.refreshContextualHint();
   }
 
   private applyCompassSelection(): void {
@@ -1702,6 +1792,7 @@ export class GameHUD {
     if (snapshot === null && this.tutorialShown) this.world.selection.clear();
     this.tutorialShown = snapshot !== null;
     this.updateMoves();
+    this.refreshContextualHint();
     this.requestLayout();
   }
 
@@ -1792,12 +1883,15 @@ export class GameHUD {
       ? []
       : [cluster, compass].filter(shown).map(rel);
     const obstacles: ScreenRect[] = [...topRects, ...bottomRects];
+    const hintRect = shown(this.contextualHint) ? rel(this.contextualHint) : null;
+    if (hintRect) obstacles.push(hintRect);
     const topInset = Math.max(0, ...topRects.map((r) => r.bottom));
     // Centre between the bars using the shorter bottom element; the corners are covered by obstacles.
     let bottomInset =
       bottomRects.length > 0
         ? host.height - Math.max(...bottomRects.map((r) => r.top))
         : 0;
+    if (hintRect) bottomInset = Math.max(bottomInset, host.height - hintRect.top);
     let rightInset = 0;
     let leftInset = 0;
     const compassTop = shown(compass) ? rel(compass).top : host.height;
@@ -1834,11 +1928,12 @@ export class GameHUD {
       else bottomInset = Math.max(bottomInset, host.height - rect.top);
     }
     // Free area for the phone's radial controls: clear of the bars, the bottom controls, the minimap and any card.
+    const freeBottoms = [host.height, ...bottomRects.map((r) => r.top), ...(hintRect ? [hintRect.top] : [])];
     const free = {
       left: 8,
       top: topInset + 6,
       right: host.width - 8,
-      bottom: Math.min(host.height, ...bottomRects.map((r) => r.top)) - 6,
+      bottom: Math.min(...freeBottoms) - 6,
     };
     for (const card of cards) {
       const rect = rel(card);
@@ -1864,6 +1959,7 @@ export class GameHUD {
   private openRadialInfo(islandId: string): void {
     const island = this.world.store.getIsland(islandId);
     if (island) this.inspector.showInfo(island);
+    this.refreshContextualHint();
   }
 
   private onRadialModeChange(radial: boolean): void {
@@ -1993,10 +2089,24 @@ export class GameHUD {
   ): void {
     const { simulation, outcome } = this.world.store.evaluation;
     const director = this.world.director;
-    if (!this.connectionTipShown && !this.tutorial.active && event.source === 'action' && event.transition.activated.length > 0) {
-      this.connectionTipShown = true;
-      this.toast('Matching resource ports connects islands and restores them.', 'good');
+    if (outcome === 'restored') {
+      this.setContextualHintOverride(null);
+    } else if (!this.tutorial.active && event.source === 'action') {
+      const flow = event.transition.flowsStarted[0];
+      if (flow && !this.flowHintShown) {
+        this.flowHintShown = true;
+        const destination = this.world.store.getIsland(flow.toIsland)?.name;
+        const resource = RESOURCE_INFO[flow.resource].label;
+        this.setContextualHintOverride(`${resource} is now being delivered${destination ? ` to ${destination}` : ''}.`);
+      } else if (!flow && event.newlyMatched.length === 0 && event.evaluation.simulation.connections.some((connection) => connection.state === 'resource_mismatch')) {
+        this.setContextualHintOverride('Rotate islands so matching resource ports face each other.');
+      } else {
+        this.setContextualHintOverride(null);
+      }
+    } else if (event.source === 'replace') {
+      this.setContextualHintOverride(null);
     }
+    this.refreshContextualHint();
     // A whole-state swap (new puzzle, resumed save, tutorial board, daily rollover) ends any tour,
     // exploration or cinematic at once; the camera returns to the orbit view.
     if (
@@ -2239,6 +2349,7 @@ export class GameHUD {
     }
     this.closePopovers();
     this.shareDialog.open({ copy, sheet });
+    this.refreshContextualHint();
   }
 
   private openProfile(): void {
@@ -2473,6 +2584,7 @@ export class GameHUD {
 
   dispose(): void {
     window.clearTimeout(this.toastTimer);
+    window.clearTimeout(this.contextualHintTimer);
     window.clearInterval(this.meterTimer);
     window.clearTimeout(this.percentTimer);
     window.clearTimeout(this.outcomeTimer);

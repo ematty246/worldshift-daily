@@ -49,6 +49,7 @@ const ICONS = {
   legend:
     '<rect x="3.5" y="4" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3.5" y="13" width="5" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M11.5 6.5h9M11.5 15.5h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   help: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.9 2.4c-.8.4-1.3 1-1.3 1.9v.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.1" fill="currentColor"/>',
+  lightbulb: '<path d="M9 18h6M10 21h4M8.2 14.8a6 6 0 1 1 7.6 0c-.9.7-1.3 1.5-1.5 2.2h-4.6c-.2-.7-.6-1.5-1.5-2.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2v1.5M4.9 4.9 6 6M2 12h1.5M20.5 12H22M18 6l1.1-1.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   close: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   focus:
     '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>',
