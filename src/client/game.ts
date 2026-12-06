@@ -123,7 +123,7 @@ function startGame(app: HTMLElement, challenge: DailyChallenge, settings: Settin
   // ---- Gameplay: one gateway for every action, plus the practice-board tutorial ----
   const game = new GameController(store, () => world.isAnimating());
   // Phones get the radial-controls script; desktop keeps the inspector script. Chosen when a run starts.
-  const tutorial = new TutorialController(store, game, () => tutorialStepsFor(currentRadialMode()));
+  const tutorial = new TutorialController(store, game, () => tutorialStepsFor(currentRadialMode()), (islandId) => world.selection.select(islandId));
   const daily = new DailyController(challenge, { store, tutorial, clearSelection: () => world.selection.clear() });
   const modes = new ModeController(challenge, { store, tutorial, daily, clearSelection: () => world.selection.clear() });
   // Who is playing comes from the server (Reddit identity); the game never waits for it.
@@ -145,19 +145,25 @@ function startGame(app: HTMLElement, challenge: DailyChallenge, settings: Settin
   });
   const onboarding = new OnboardingController(prefs, player);
   // However a run ends (finished, Skip, or left for another mode) the player has seen it: never start it by itself again.
-  tutorial.onEnd((end) => onboarding.recordEnd(end));
-  const startTutorial = (): void => {
+  let onboardingRun = false;
+  tutorial.onEnd((end, variant) => {
+    onboarding.recordEnd(end, variant, onboardingRun);
+    onboardingRun = false;
+  });
+  const startTutorial = (variant: 'quick' | 'full' = 'full', firstRun = false): void => {
+    onboardingRun = firstRun;
     world.selection.clear();
-    tutorial.start();
+    tutorial.start(variant);
   };
   // First-time players only: this device's record, plus the player's account when signed in. The board must still be the
   // untouched opening puzzle when the answer arrives, so a player who already started playing is never interrupted.
   const openingPuzzleId = store.puzzle.puzzleId;
   const maybeStartTutorial = (): void => {
-    void onboarding.shouldAutoStart().then((start) => {
-      if (!start || tutorial.active) return;
+    void onboarding.launchState().then((launch) => {
+      if (tutorial.active) return;
       if (store.puzzle.puzzleId !== openingPuzzleId || store.puzzle.history.length > 0) return;
-      startTutorial();
+      if (launch.resume) startTutorial(launch.resume, true);
+      else if (launch.welcome) hud.showWelcome();
     });
   };
 
@@ -182,7 +188,20 @@ function startGame(app: HTMLElement, challenge: DailyChallenge, settings: Settin
 
   // Phase 7F: presentation audio. Starts silent; the first tap or key press unlocks it (never autoplay).
   const audio = new AudioDirector({ world, game, community, save: (patch) => settings.save(patch) });
-  const hud = new GameHUD(app, world, prefs, { onReplayIntro: playIntro, onReplayTutorial: startTutorial, onToggleDev: toggleDev }, game, tutorial, daily, modes, player, progress, stats, community, audio);
+  const hud = new GameHUD(app, world, prefs, {
+    onReplayIntro: playIntro,
+    onReplayQuickStart: () => startTutorial('quick'),
+    onReplayFullTutorial: () => startTutorial('full'),
+    onWelcomeChoice: async (choice) => {
+      if (choice === 'skip') {
+        await onboarding.skipFromWelcome();
+        return;
+      }
+      await onboarding.selectMode(choice);
+      startTutorial(choice, true);
+    },
+    onToggleDev: toggleDev,
+  }, game, tutorial, daily, modes, player, progress, stats, community, audio);
   hudToast = (message, tone) => hud.toast(message, tone);
   hudAchievements = (ids) => hud.showAchievements(ids);
   player.subscribe((state) => {

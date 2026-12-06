@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createPrototypePuzzle } from './puzzles.ts';
-import { countMatchedConnections, getRemainingMoves, type PuzzleAction, type PuzzleState, applyAction } from './puzzle-engine.ts';
+import { createPrototypePuzzle, createRestorationPuzzle } from './puzzles.ts';
+import { countMatchedConnections, getRemainingMoves, type PuzzleAction, type PuzzleState, applyAction, detectGeometricConnections } from './puzzle-engine.ts';
+import { DEFAULT_RESOURCE_CONFIGURATION } from './resource-model.ts';
+import { evaluateBoard } from './resource-engine.ts';
+import { QUICK_START_DEMO_ACTIONS, QUICK_START_STEPS } from './tutorial-script.ts';
 import { RADIAL_TUTORIAL_STEPS, TUTORIAL_STEPS, actionMatches, isActionAllowed, tutorialStepsFor } from './tutorial-script.ts';
 
 function accept(state: PuzzleState, action: PuzzleAction): PuzzleState {
@@ -27,6 +30,36 @@ void describe('phone tutorial (radial controls)', () => {
     ]);
     assert.equal(TUTORIAL_STEPS.length, 20);
     assert.equal(RADIAL_TUTORIAL_STEPS.length, 20);
+  });
+
+  void it('quick-start move and turn align resource ports, then the demo line restores the separate board', () => {
+    let practice = createPrototypePuzzle();
+    assert.equal(QUICK_START_STEPS.length, 8);
+    assert.deepEqual(QUICK_START_STEPS.map((step) => step.id), [
+      'quick-objective', 'quick-select', 'quick-move', 'quick-rotate',
+      'quick-match', 'quick-requirements', 'quick-moves', 'quick-connect',
+    ]);
+    const move = QUICK_START_STEPS.find((step) => step.id === 'quick-move')?.expected;
+    const turn = QUICK_START_STEPS.find((step) => step.id === 'quick-rotate')?.expected;
+    assert.ok(move?.type === 'MOVE_ISLAND' && turn?.type === 'ROTATE_ISLAND');
+    practice = accept(practice, move);
+    practice = accept(practice, turn);
+    assert.ok(detectGeometricConnections(practice).some((connection) => connection.kind === 'matched'));
+
+    let demo = createRestorationPuzzle();
+    for (const action of QUICK_START_DEMO_ACTIONS) demo = accept(demo, action);
+    const evaluation = evaluateBoard(demo, DEFAULT_RESOURCE_CONFIGURATION);
+    assert.equal(evaluation.outcome, 'restored');
+    assert.equal(evaluation.simulation.restorationPercent, 100);
+  });
+
+  void it('keeps the requirements step interactive and highlights Undo and Reset together', () => {
+    const requirements = QUICK_START_STEPS.find((step) => step.id === 'quick-requirements');
+    const management = QUICK_START_STEPS.find((step) => step.id === 'quick-moves');
+    assert.equal(requirements?.advance, 'info');
+    assert.equal(requirements?.focus, 'radial-info');
+    assert.equal(management?.focus, 'undo-reset');
+    assert.match(management?.body ?? '', /Undo refunds it/);
   });
 
   void it('guides selection, the radial controls, move, both turns, information, focus, explore and finishing', () => {

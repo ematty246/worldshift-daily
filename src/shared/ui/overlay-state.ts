@@ -11,6 +11,7 @@ export type OverlayId =
   | 'community'
   | 'profile'
   | 'settings'
+  | 'welcome'
   | 'modes'
   | 'help'
   | 'legend';
@@ -20,6 +21,7 @@ export const OVERLAY_KINDS: Readonly<Record<OverlayId, OverlayKind>> = {
   community: 'modal',
   profile: 'modal',
   settings: 'modal',
+  welcome: 'modal',
   modes: 'drawer',
   help: 'popover',
   legend: 'popover',

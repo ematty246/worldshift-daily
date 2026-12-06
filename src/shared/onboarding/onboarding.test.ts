@@ -9,7 +9,7 @@ import {
   handleRecordOnboarding,
   outcomeForEnd,
   parseOnboardingResponse,
-  parseOutcomeBody,
+  parseOnboardingUpdate,
   shouldAutoStartTutorial,
   type OnboardingHandlerDeps,
   type OnboardingKV,
@@ -49,34 +49,47 @@ function deps(kv: OnboardingKV, context: Partial<ContextSnapshot>): OnboardingHa
 void describe('onboarding persistence', () => {
   void it('a new player is pending; completing or skipping is remembered', async () => {
     const kv = memoryKv();
-    assert.deepEqual((await handleGetOnboarding(deps(kv, { userId: ALICE }))).body, { status: 'ok', tutorial: 'pending' });
+    assert.deepEqual((await handleGetOnboarding(deps(kv, { userId: ALICE }))).body, { status: 'ok', tutorial: 'pending', mode: null, inProgress: false });
+    const started = await handleRecordOnboarding(deps(kv, { userId: ALICE }), JSON.stringify({ action: 'start', mode: 'quick' }));
+    assert.deepEqual(started.body, { status: 'ok', tutorial: 'pending', mode: 'quick', inProgress: true });
+    assert.deepEqual((await handleGetOnboarding(deps(kv, { userId: ALICE }))).body, { status: 'ok', tutorial: 'pending', mode: 'quick', inProgress: true });
     const skipped = await handleRecordOnboarding(deps(kv, { userId: ALICE }), JSON.stringify({ outcome: 'skipped' }));
     assert.equal(skipped.status, 200);
-    assert.deepEqual(skipped.body, { status: 'ok', tutorial: 'skipped' });
-    assert.deepEqual((await handleGetOnboarding(deps(kv, { userId: ALICE }))).body, { status: 'ok', tutorial: 'skipped' });
+    assert.deepEqual(skipped.body, { status: 'ok', tutorial: 'skipped', mode: 'quick', inProgress: false });
+    assert.deepEqual((await handleGetOnboarding(deps(kv, { userId: ALICE }))).body, { status: 'ok', tutorial: 'skipped', mode: 'quick', inProgress: false });
     await handleRecordOnboarding(deps(kv, { userId: BOB }), JSON.stringify({ outcome: 'completed' }));
-    assert.deepEqual((await handleGetOnboarding(deps(kv, { userId: BOB }))).body, { status: 'ok', tutorial: 'completed' });
+    assert.deepEqual((await handleGetOnboarding(deps(kv, { userId: BOB }))).body, { status: 'ok', tutorial: 'completed', mode: null, inProgress: false });
   });
 
   void it('replaying the tutorial later never resets or changes the first outcome', async () => {
     const kv = memoryKv();
     await handleRecordOnboarding(deps(kv, { userId: ALICE }), JSON.stringify({ outcome: 'skipped' }));
     const replay = await handleRecordOnboarding(deps(kv, { userId: ALICE }), JSON.stringify({ outcome: 'completed' }));
-    assert.deepEqual(replay.body, { status: 'ok', tutorial: 'skipped' });
+    assert.deepEqual(replay.body, { status: 'ok', tutorial: 'skipped', mode: null, inProgress: false });
     // There is no way to clear it: only GET and POST exist, and POST only ever fills a pending record.
-    assert.deepEqual((await handleGetOnboarding(deps(kv, { userId: ALICE }))).body, { status: 'ok', tutorial: 'skipped' });
+    assert.deepEqual((await handleGetOnboarding(deps(kv, { userId: ALICE }))).body, { status: 'ok', tutorial: 'skipped', mode: null, inProgress: false });
+  });
+
+  void it('persists the selected tutorial across refresh and records completion without changing it on replay', async () => {
+    const kv = memoryKv();
+    const store = new OnboardingStore(kv);
+    assert.deepEqual(await store.start(ALICE, 'full'), { tutorial: 'pending', mode: 'full', inProgress: true });
+    assert.deepEqual(await store.readState(ALICE), { tutorial: 'pending', mode: 'full', inProgress: true });
+    await store.record(ALICE, 'completed', Date.UTC(2026, 11, 6), 'full');
+    assert.deepEqual(await store.readState(ALICE), { tutorial: 'completed', mode: 'full', inProgress: false });
+    assert.deepEqual(await store.start(ALICE, 'quick'), { tutorial: 'completed', mode: 'full', inProgress: false });
   });
 
   void it('follows the player: another device (same account) sees the record', async () => {
     const kv = memoryKv();
     await handleRecordOnboarding(deps(kv, { userId: ALICE }), JSON.stringify({ outcome: 'completed' }));
     const otherDevice = deps(kv, { userId: ALICE, loid: 'another.device' });
-    assert.deepEqual((await handleGetOnboarding(otherDevice)).body, { status: 'ok', tutorial: 'completed' });
+    assert.deepEqual((await handleGetOnboarding(otherDevice)).body, { status: 'ok', tutorial: 'completed', mode: null, inProgress: false });
   });
 
   void it('is keyed by the Reddit identity from the trusted context, never by anything the client sends', async () => {
     const kv = memoryKv();
-    // A body that tries to name another account is ignored: only `outcome` is read.
+    // A body that tries to name another account is ignored: identity comes from trusted context.
     await handleRecordOnboarding(deps(kv, { userId: ALICE }), JSON.stringify({ outcome: 'skipped', userId: BOB }));
     assert.equal(kv.data.has(playerKeys.onboarding(ALICE)), true);
     assert.equal(kv.data.has(playerKeys.onboarding(BOB)), false);
@@ -105,7 +118,7 @@ void describe('onboarding persistence', () => {
     const text = JSON.stringify(response);
     assert.ok(!text.includes(ALICE) && !text.includes('someone') && !text.includes('t2_'));
     assert.ok(typeof response.body === 'object' && response.body !== null);
-    assert.deepEqual(Object.keys(response.body).sort(), ['status', 'tutorial']);
+    assert.deepEqual(Object.keys(response.body).sort(), ['inProgress', 'mode', 'status', 'tutorial']);
   });
 
   void it('a storage failure is a retryable 503, not a crash', async () => {
@@ -115,13 +128,14 @@ void describe('onboarding persistence', () => {
   });
 
   void it('the client parser accepts only the documented shape', () => {
-    assert.deepEqual(parseOnboardingResponse({ status: 'ok', tutorial: 'skipped' }), { ok: true, value: { status: 'ok', tutorial: 'skipped' } });
+    assert.deepEqual(parseOnboardingResponse({ status: 'ok', tutorial: 'skipped' }), { ok: true, value: { status: 'ok', tutorial: 'skipped', mode: null, inProgress: false } });
+    assert.deepEqual(parseOnboardingResponse({ status: 'ok', tutorial: 'pending', mode: 'full', inProgress: true }).ok, true);
     for (const bad of [null, 5, {}, { status: 'ok' }, { status: 'ok', tutorial: 'maybe' }, { status: 'error', tutorial: 'pending' }]) {
       assert.equal(parseOnboardingResponse(bad).ok, false);
     }
-    assert.equal(parseOutcomeBody('{"outcome":"completed"}'), 'completed');
-    assert.equal(parseOutcomeBody('{"outcome":"skipped"}'), 'skipped');
-    assert.equal(parseOutcomeBody('{"outcome":"pending"}'), null);
+    assert.deepEqual(parseOnboardingUpdate('{"outcome":"completed"}'), { outcome: 'completed' });
+    assert.deepEqual(parseOnboardingUpdate('{"action":"start","mode":"full"}'), { action: 'start', mode: 'full' });
+    assert.equal(parseOnboardingUpdate('{"outcome":"pending"}'), null);
   });
 });
 

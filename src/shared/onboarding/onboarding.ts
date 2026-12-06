@@ -17,6 +17,7 @@ export const ONBOARDING_ENDPOINT = '/api/onboarding';
 
 export type TutorialStatus = 'pending' | 'completed' | 'skipped';
 export type TutorialOutcome = 'completed' | 'skipped';
+export type TutorialMode = 'quick' | 'full';
 /** How a tutorial run ended: played to the end, dismissed with Skip, or left unfinished. */
 export type TutorialEndReason = 'completed' | 'skipped' | 'left';
 
@@ -25,7 +26,8 @@ export function outcomeForEnd(end: TutorialEndReason): TutorialOutcome | null {
   return end === 'left' ? null : end;
 }
 
-export type OnboardingResponse = { readonly status: 'ok'; readonly tutorial: TutorialStatus };
+export type OnboardingState = { readonly tutorial: TutorialStatus; readonly mode: TutorialMode | null; readonly inProgress: boolean };
+export type OnboardingResponse = { readonly status: 'ok' } & OnboardingState;
 
 export function parseOnboardingResponse(input: unknown): Parsed<OnboardingResponse> {
   if (typeof input !== 'object' || input === null) return { ok: false, reason: 'not an object' };
@@ -33,16 +35,22 @@ export function parseOnboardingResponse(input: unknown): Parsed<OnboardingRespon
   if (record['status'] !== 'ok') return { ok: false, reason: 'status is not ok' };
   const tutorial = record['tutorial'];
   if (tutorial !== 'pending' && tutorial !== 'completed' && tutorial !== 'skipped') return { ok: false, reason: 'unknown tutorial status' };
-  return { ok: true, value: { status: 'ok', tutorial } };
+  const mode = record['mode'] === 'quick' || record['mode'] === 'full' ? record['mode'] : null;
+  return { ok: true, value: { status: 'ok', tutorial, mode, inProgress: record['inProgress'] === true && mode !== null } };
 }
 
-export function parseOutcomeBody(text: string): TutorialOutcome | null {
+export type OnboardingUpdate = { readonly mode: TutorialMode; readonly action: 'start' } | { readonly outcome: TutorialOutcome; readonly mode?: TutorialMode };
+
+export function parseOnboardingUpdate(text: string): OnboardingUpdate | null {
   if (text.length > 200) return null;
   try {
     const body: unknown = JSON.parse(text);
     if (typeof body !== 'object' || body === null) return null;
-    const outcome = Object.fromEntries(Object.entries(body))['outcome'];
-    return outcome === 'completed' || outcome === 'skipped' ? outcome : null;
+    const record = Object.fromEntries(Object.entries(body));
+    if (record['action'] === 'start' && (record['mode'] === 'quick' || record['mode'] === 'full')) return { action: 'start', mode: record['mode'] };
+    const outcome = record['outcome'];
+    if (outcome !== 'completed' && outcome !== 'skipped') return null;
+    return { outcome, ...(record['mode'] === 'quick' || record['mode'] === 'full' ? { mode: record['mode'] } : {}) };
   } catch {
     return null;
   }
@@ -53,6 +61,7 @@ export function parseOutcomeBody(text: string): TutorialOutcome | null {
 /** The subset of the progress key-value store this feature needs (injectable for tests). */
 export type OnboardingKV = {
   hGet(key: string, field: string): Promise<string | null>;
+  hMGet?(key: string, fields: readonly string[]): Promise<readonly (string | null)[]>;
   hSet(key: string, values: Readonly<Record<string, string>>): Promise<void>;
 };
 
@@ -63,16 +72,33 @@ export class OnboardingStore {
     this.kv = kv;
   }
 
+  async readState(userId: string): Promise<OnboardingState> {
+    const key = playerKeys.onboarding(userId);
+    const [tutorial, mode, started] = this.kv.hMGet
+      ? await this.kv.hMGet(key, ['tutorial', 'mode', 'started'])
+      : await Promise.all(['tutorial', 'mode', 'started'].map((field) => this.kv.hGet(key, field)));
+    const status: TutorialStatus = tutorial === 'completed' || tutorial === 'skipped' ? tutorial : 'pending';
+    const selected: TutorialMode | null = mode === 'quick' || mode === 'full' ? mode : null;
+    return { tutorial: status, mode: selected, inProgress: status === 'pending' && started === '1' && selected !== null };
+  }
+
   async read(userId: string): Promise<TutorialStatus> {
-    const value = await this.kv.hGet(playerKeys.onboarding(userId), 'tutorial');
-    return value === 'completed' || value === 'skipped' ? value : 'pending';
+    return (await this.readState(userId)).tutorial;
+  }
+
+  async start(userId: string, mode: TutorialMode): Promise<OnboardingState> {
+    const existing = await this.readState(userId);
+    if (existing.tutorial !== 'pending') return existing;
+    await this.kv.hSet(playerKeys.onboarding(userId), { mode, started: '1' });
+    return { tutorial: 'pending', mode, inProgress: true };
   }
 
   /** The first recorded outcome stays: replaying the tutorial later can never reset or change it. */
-  async record(userId: string, outcome: TutorialOutcome, nowMs: number): Promise<TutorialStatus> {
-    const existing = await this.read(userId);
-    if (existing !== 'pending') return existing;
-    await this.kv.hSet(playerKeys.onboarding(userId), { tutorial: outcome, at: new Date(nowMs).toISOString().slice(0, 10) });
+  async record(userId: string, outcome: TutorialOutcome, nowMs: number, mode?: TutorialMode): Promise<TutorialStatus> {
+    const existing = await this.readState(userId);
+    if (existing.tutorial !== 'pending') return existing.tutorial;
+    const selected = mode ?? existing.mode;
+    await this.kv.hSet(playerKeys.onboarding(userId), { ...(selected ? { mode: selected } : {}), tutorial: outcome, started: '0', at: new Date(nowMs).toISOString().slice(0, 10) });
     return outcome;
   }
 }
@@ -98,7 +124,7 @@ function failure(status: number, code: string, message: string, extra?: Readonly
   return { status, body: { status: 'error', code, message }, headers: { ...NO_STORE, ...extra } };
 }
 
-async function handle(deps: OnboardingHandlerDeps, run: (userId: string) => Promise<TutorialStatus>): Promise<HandlerResponse> {
+async function handle(deps: OnboardingHandlerDeps, run: (userId: string) => Promise<OnboardingState>): Promise<HandlerResponse> {
   const log = deps.log ?? ((line: string) => console.info(line));
   const identity = readRequestIdentity(deps.source);
   const decision = deps.limiter.take(rateSubjectFor(identity));
@@ -106,8 +132,8 @@ async function handle(deps: OnboardingHandlerDeps, run: (userId: string) => Prom
   const competitor = requireCompetitor(identity);
   if (!competitor.ok) return failure(competitor.status, competitor.code, competitor.message);
   try {
-    const tutorial = await run(competitor.userId);
-    const body: OnboardingResponse = { status: 'ok', tutorial };
+    const state = await run(competitor.userId);
+    const body: OnboardingResponse = { status: 'ok', ...state };
     return { status: 200, body, headers: NO_STORE };
   } catch {
     log('[onboarding] storage error');
@@ -116,14 +142,18 @@ async function handle(deps: OnboardingHandlerDeps, run: (userId: string) => Prom
 }
 
 export function handleGetOnboarding(deps: OnboardingHandlerDeps): Promise<HandlerResponse> {
-  return handle(deps, (userId) => deps.store.read(userId));
+  return handle(deps, (userId) => deps.store.readState(userId));
 }
 
 export async function handleRecordOnboarding(deps: OnboardingHandlerDeps, bodyText: string): Promise<HandlerResponse> {
-  const outcome = parseOutcomeBody(bodyText);
-  if (!outcome) return failure(400, 'bad_request', 'Tell the server whether the tutorial was completed or skipped.');
+  const update = parseOnboardingUpdate(bodyText);
+  if (!update) return failure(400, 'bad_request', 'Choose a tutorial or record completion or skip.');
   const now = deps.now ?? (() => Date.now());
-  return handle(deps, (userId) => deps.store.record(userId, outcome, now()));
+  return handle(deps, async (userId) => {
+    if ('action' in update) return deps.store.start(userId, update.mode);
+    await deps.store.record(userId, update.outcome, now(), update.mode);
+    return deps.store.readState(userId);
+  });
 }
 
 // -------------------------------------------------------------------- decision

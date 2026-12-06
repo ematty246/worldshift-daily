@@ -107,7 +107,9 @@ type DockedName = 'help' | 'legend';
 
 export type HUDCallbacks = {
   readonly onReplayIntro: () => void;
-  readonly onReplayTutorial: () => void;
+  readonly onReplayQuickStart: () => void;
+  readonly onReplayFullTutorial: () => void;
+  readonly onWelcomeChoice: (choice: 'quick' | 'full' | 'skip') => void;
   /** Present only in developer-preview builds; production builds pass null. */
   readonly onToggleDev: (() => void) | null;
 };
@@ -159,6 +161,7 @@ export class GameHUD {
   private readonly toastEl: HTMLElement;
   private readonly cleanups: (() => void)[] = [];
   private toastTimer = 0;
+  private connectionTipShown = false;
   private meterTimer = 0;
   /** Percentage on the meter; follows the simulation once the cascade wave has played. */
   private shownPercent = 0;
@@ -426,6 +429,7 @@ export class GameHUD {
         this.element.classList.toggle('has-modal', openId !== null);
       },
     });
+    const welcomeTrigger = h('button', { class: 'welcome-modal-trigger', text: 'Welcome options', attrs: { type: 'button' } });
     const modals: readonly {
       id: OverlayId;
       title: string;
@@ -457,6 +461,12 @@ export class GameHUD {
         title: 'Settings',
         content: settingsPanel,
         trigger: settingsButton,
+      },
+      {
+        id: 'welcome',
+        title: 'Welcome to WorldShift Daily',
+        content: this.buildWelcome(),
+        trigger: welcomeTrigger,
       },
     ];
     for (const spec of modals) {
@@ -525,6 +535,10 @@ export class GameHUD {
     this.tutorialCard = new TutorialCard({
       onNext: () => this.tutorial.next(),
       onSkip: () => this.tutorial.stop('skipped'),
+      onExploreFull: () => {
+        this.tutorial.stop('completed');
+        this.callbacks.onReplayFullTutorial();
+      },
     });
     this.radial = new RadialControls({
       onMove: (id, direction) => this.moveIsland(id, direction),
@@ -621,6 +635,7 @@ export class GameHUD {
       this.shareDialog.element,
       this.explorationHud.element,
       this.buildAudioChip(),
+      welcomeTrigger,
       this.toastEl,
     ]);
     root.append(this.element);
@@ -828,6 +843,34 @@ export class GameHUD {
     grid.replaceChildren(...cells);
     this.applyCompassSelection();
     this.applyTutorialCompass();
+  }
+
+  showWelcome(): void {
+    this.showOverlay('welcome');
+  }
+
+  private buildWelcome(): HTMLElement {
+    const choice = (mode: 'quick' | 'full' | 'skip', title: string, detail: string, glyph: IconName, primary = false): HTMLButtonElement => {
+      const button = h('button', { class: `welcome-choice${primary ? ' is-primary' : ''}`, attrs: { type: 'button' } }, [
+        h('span', { class: 'welcome-choice-icon' }, [icon(glyph)]),
+        h('span', { class: 'welcome-choice-copy' }, [h('strong', { text: title }), h('small', { text: detail })]),
+        primary ? h('span', { class: 'welcome-recommended', text: 'RECOMMENDED' }) : h('span', { class: 'welcome-choice-arrow', attrs: { 'aria-hidden': 'true' } }, [icon('arrow')]),
+      ]);
+      button.addEventListener('click', () => {
+        this.closePopovers();
+        this.callbacks.onWelcomeChoice(mode);
+      });
+      return button;
+    };
+    return h('div', { class: 'welcome-panel' }, [
+      h('p', { class: 'welcome-description', text: 'Move and rotate six floating islands. Connect their resources and restore civilization in 10 moves.' }),
+      h('div', { class: 'welcome-choices' }, [
+        choice('quick', 'Quick Start', 'Learn the 8 essentials quickly.', 'move', true),
+        choice('full', 'Full Tutorial', 'Explore all features in 20 interactive steps.', 'puzzle'),
+        choice('skip', 'Skip & Play', 'Jump directly into today’s puzzle.', 'arrow'),
+      ]),
+      h('p', { class: 'welcome-footer', text: 'You can replay tutorials anytime from Help.' }),
+    ]);
   }
 
   private buildSettings(): HTMLElement {
@@ -1354,14 +1397,19 @@ export class GameHUD {
   private renderHelp(): void {
     const body = this.helpBody;
     if (!body) return;
-    const replay = h('button', {
+    const replayQuick = h('button', {
       class: 'action',
-      text: 'Replay tutorial',
+      text: 'Replay Quick Start',
       attrs: { type: 'button' },
     });
-    replay.addEventListener('click', () => {
+    replayQuick.addEventListener('click', () => {
       this.closePopovers();
-      this.callbacks.onReplayTutorial();
+      this.callbacks.onReplayQuickStart();
+    });
+    const replayFull = h('button', { class: 'action', text: 'Replay Full Tutorial', attrs: { type: 'button' } });
+    replayFull.addEventListener('click', () => {
+      this.closePopovers();
+      this.callbacks.onReplayFullTutorial();
     });
     const profile = this.inputProfile();
     const sections = helpSections(profile, this.lastModality);
@@ -1403,12 +1451,12 @@ export class GameHUD {
     body.replaceChildren(
       h('h3', { text: 'Restore the world' }),
       h('ul', { class: 'help-goals' }, [
-        h('li', { text: 'Slide and turn islands so facing ports match.' }),
+        h('li', { text: 'Restore all six islands by matching their facing resource ports.' }),
         h('li', {
-          text: 'Every move or turn costs one of your ten moves. Undo refunds it.',
+          text: 'Restore them all within ten moves. Undo refunds your last move.',
         }),
       ]),
-      replay,
+      h('div', { class: 'help-tutorial-actions' }, [replayQuick, replayFull]),
       ...sections.map(section)
     );
   }
@@ -1945,6 +1993,10 @@ export class GameHUD {
   ): void {
     const { simulation, outcome } = this.world.store.evaluation;
     const director = this.world.director;
+    if (!this.connectionTipShown && !this.tutorial.active && event.source === 'action' && event.transition.activated.length > 0) {
+      this.connectionTipShown = true;
+      this.toast('Matching resource ports connects islands and restores them.', 'good');
+    }
     // A whole-state swap (new puzzle, resumed save, tutorial board, daily rollover) ends any tour,
     // exploration or cinematic at once; the camera returns to the orbit view.
     if (

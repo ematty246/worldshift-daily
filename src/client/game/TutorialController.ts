@@ -1,6 +1,6 @@
 import type { PuzzleAction, PuzzleState } from '../../shared/puzzle-engine';
-import { createPrototypePuzzle } from '../../shared/puzzles';
-import { TUTORIAL_STEPS, actionMatches, isActionAllowed, type TutorialStep } from '../../shared/tutorial-script';
+import { createPrototypePuzzle, createRestorationPuzzle } from '../../shared/puzzles';
+import { QUICK_START_DEMO_ACTIONS, QUICK_START_STEPS, TUTORIAL_STEPS, actionMatches, isActionAllowed, type TutorialStep } from '../../shared/tutorial-script';
 import type { WorldStore } from '../world/WorldStore';
 import type { GameController } from './GameController';
 
@@ -8,10 +8,12 @@ export type TutorialSnapshot = {
   readonly index: number;
   readonly total: number;
   readonly step: TutorialStep;
+  readonly complete?: boolean;
 } | null;
 
 /** How a tutorial run ended: it was played to the end, dismissed with Skip, or left (another mode was chosen). */
 export type TutorialEnd = 'completed' | 'skipped' | 'left';
+export type TutorialVariant = 'quick' | 'full';
 
 const BLOCKED_MESSAGE = 'Follow the highlighted step, or skip the tutorial.';
 
@@ -23,16 +25,20 @@ const BLOCKED_MESSAGE = 'Follow the highlighted step, or skip the tutorial.';
 export class TutorialController {
   private saved: PuzzleState | null = null;
   private index = -1;
+  private variant: TutorialVariant = 'full';
+  private demoTimer = 0;
+  private quickDemoComplete = false;
   /** The script of the run in progress (phones and desktop have different ones). */
   private steps: readonly TutorialStep[] = TUTORIAL_STEPS;
   private readonly listeners = new Set<(snapshot: TutorialSnapshot) => void>();
-  private readonly endListeners = new Set<(end: TutorialEnd) => void>();
+  private readonly endListeners = new Set<(end: TutorialEnd, variant: TutorialVariant) => void>();
 
   /** `stepsFor` picks the script when a run starts, so a rotation or a change of input never swaps it mid-run. */
   constructor(
     private readonly store: WorldStore,
     private readonly game: GameController,
     private readonly stepsFor: () => readonly TutorialStep[] = () => TUTORIAL_STEPS,
+    private readonly selectIsland: (islandId: string) => void = () => undefined,
   ) {
     this.game.onAccepted((action) => this.onAction(action));
   }
@@ -48,7 +54,7 @@ export class TutorialController {
 
   snapshot(): TutorialSnapshot {
     const step = this.steps[this.index];
-    return step ? { index: this.index, total: this.steps.length, step } : null;
+    return step ? { index: this.index, total: this.steps.length, step, ...(this.variant === 'quick' && this.quickDemoComplete ? { complete: true } : {}) } : null;
   }
 
   subscribe(listener: (snapshot: TutorialSnapshot) => void): () => void {
@@ -57,14 +63,16 @@ export class TutorialController {
   }
 
   /** Called once when a run ends, however it ended. Onboarding persistence listens here. */
-  onEnd(listener: (end: TutorialEnd) => void): () => void {
+  onEnd(listener: (end: TutorialEnd, variant: TutorialVariant) => void): () => void {
     this.endListeners.add(listener);
     return () => this.endListeners.delete(listener);
   }
 
-  start(): void {
+  start(variant: TutorialVariant = 'full'): void {
     if (this.active) return;
-    this.steps = this.stepsFor();
+    this.variant = variant;
+    this.quickDemoComplete = false;
+    this.steps = variant === 'quick' ? QUICK_START_STEPS : this.stepsFor();
     this.saved = this.store.puzzle;
     this.store.replacePuzzle(createPrototypePuzzle());
     this.index = 0;
@@ -78,12 +86,13 @@ export class TutorialController {
    */
   stop(end: TutorialEnd = 'left'): void {
     if (!this.active) return;
+    window.clearTimeout(this.demoTimer);
     this.index = -1;
     this.game.setGuard(null);
     if (this.saved) this.store.replacePuzzle(this.saved);
     this.saved = null;
     this.emit();
-    for (const listener of this.endListeners) listener(end);
+    for (const listener of this.endListeners) listener(end, this.variant);
   }
 
   next(): void {
@@ -129,7 +138,34 @@ export class TutorialController {
       return;
     }
     this.index += 1;
+    if (this.variant === 'quick' && this.index === 3) {
+      const target = this.steps[this.index]?.island;
+      if (target) this.selectIsland(target);
+    }
     this.emit();
+    if (this.variant === 'quick' && this.index === 7) this.runQuickDemo(0);
+  }
+
+  private runQuickDemo(actionIndex: number): void {
+    if (!this.active || this.variant !== 'quick' || this.index !== 3) return;
+    if (actionIndex === 0) {
+      this.store.replacePuzzle(createRestorationPuzzle());
+      this.selectIsland('');
+      this.game.setGuard(null);
+    }
+    const action = QUICK_START_DEMO_ACTIONS[actionIndex];
+    if (!action) {
+      this.quickDemoComplete = true;
+      this.game.setGuard((next) => (isActionAllowed(this.steps[this.index], next) ? null : BLOCKED_MESSAGE));
+      this.emit();
+      return;
+    }
+    const result = this.game.perform(action);
+    if (!result.ok && result.reason === 'busy') {
+      this.demoTimer = window.setTimeout(() => this.runQuickDemo(actionIndex), 180);
+      return;
+    }
+    this.demoTimer = window.setTimeout(() => this.runQuickDemo(actionIndex + 1), 300);
   }
 
   private emit(): void {

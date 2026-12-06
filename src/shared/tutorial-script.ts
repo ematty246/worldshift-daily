@@ -30,7 +30,9 @@ export type TutorialFocus =
   | 'pad-west'
   | 'turns'
   | 'turn-ccw'
+  | 'turn-cw'
   | 'undo'
+  | 'undo-reset'
   | 'reset'
   | 'tools'
   | 'topbar'
@@ -371,6 +373,29 @@ export const RADIAL_TUTORIAL_STEPS: readonly TutorialStep[] = [
     advance: 'next',
     nextLabel: 'Start puzzle',
   },
+];
+
+/** Eight concise lessons on a fresh prototype board, isolated from every scored mode. */
+export const QUICK_START_STEPS: readonly TutorialStep[] = [
+  { id: 'quick-objective', title: 'Objective', body: 'Restore all six islands in 10 moves.', advance: 'next', focus: 'moves' },
+  { id: 'quick-select', title: 'Select', body: 'Tap an island to reveal its controls.', desktopBody: 'Click an island to reveal its controls.', advance: 'select', island: 'island-power' },
+  { id: 'quick-move', title: 'Move', body: 'Move into a neighbouring empty space.', desktopBody: 'Move into a neighbouring empty space.', advance: 'action', island: 'island-power', cell: MOVE_STEP.to, expected: MOVE_STEP, focus: 'pad-west', arrows: ['left'] },
+  { id: 'quick-rotate', title: 'Rotate', body: 'Rotate 90° to align resource ports.', desktopBody: 'Rotate 90° to align resource ports.', advance: 'action', island: ROTATE_STEP.islandId, expected: { type: 'ROTATE_ISLAND', islandId: 'island-residential', direction: 'clockwise' }, focus: 'turn-cw', arrows: ['clockwise'] },
+  { id: 'quick-match', title: 'Resource matching', body: 'Connect matching resource icons to deliver supplies.', advance: 'next', island: 'island-residential', focus: 'restored' },
+  { id: 'quick-requirements', title: 'Island requirements', body: 'Open Info to see which resources an island needs.', desktopBody: 'Open Info to see which resources an island needs.', advance: 'info', island: 'island-residential', focus: 'radial-info' },
+  { id: 'quick-moves', title: 'Move management', body: 'Each move or rotation costs one move. Undo refunds it.', advance: 'next', focus: 'undo-reset' },
+  { id: 'quick-connect', title: 'Restoration', body: 'Supply every island to restore civilization.', advance: 'next', focus: 'restored', nextLabel: "Start Today's Puzzle" },
+];
+
+/** Fixed line for the isolated tutorial restoration demonstration; it never uses or references a daily seed. */
+export const QUICK_START_DEMO_ACTIONS: readonly PuzzleAction[] = [
+  { type: 'ROTATE_ISLAND', islandId: 'island-residential', direction: 'anticlockwise' },
+  { type: 'ROTATE_ISLAND', islandId: 'island-power', direction: 'anticlockwise' },
+  { type: 'ROTATE_ISLAND', islandId: 'island-water', direction: 'anticlockwise' },
+  { type: 'ROTATE_ISLAND', islandId: 'island-farm', direction: 'clockwise' },
+  { type: 'MOVE_ISLAND', islandId: 'island-forest', to: { row: 1, col: 0 } },
+  { type: 'MOVE_ISLAND', islandId: 'island-factory', to: { row: 1, col: 1 } },
+  { type: 'MOVE_ISLAND', islandId: 'island-water', to: { row: 1, col: 2 } },
 ];
 
 /** The steps for this device: phones with radial controls get their own script. */

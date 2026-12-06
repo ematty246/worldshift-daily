@@ -45,6 +45,7 @@ function arrowChip(arrow: TutorialArrow): HTMLElement {
 export type TutorialCardCallbacks = {
   readonly onNext: () => void;
   readonly onSkip: () => void;
+  readonly onExploreFull: () => void;
 };
 
 /**
@@ -60,6 +61,7 @@ export class TutorialCard {
   private readonly next: HTMLButtonElement;
   private readonly skip: HTMLButtonElement;
   private readonly dots: HTMLElement;
+  private readonly exploreFull: HTMLButtonElement;
 
   constructor(callbacks: TutorialCardCallbacks) {
     this.progress = h('span', { class: 'tutorial-progress' });
@@ -68,9 +70,11 @@ export class TutorialCard {
     this.arrows = h('div', { class: 'tutorial-arrows', attrs: { hidden: '' } });
     this.dots = h('span', { class: 'tutorial-dots', attrs: { 'aria-hidden': 'true' } });
     this.next = h('button', { class: 'action primary tutorial-next', attrs: { type: 'button' } });
+    this.exploreFull = h('button', { class: 'action tutorial-explore-full', text: 'Explore Full Tutorial', attrs: { type: 'button', hidden: '' } });
     this.skip = h('button', { class: 'tutorial-skip', text: 'Skip tutorial', attrs: { type: 'button', 'aria-label': 'Skip tutorial', title: 'Skip tutorial' } });
     this.next.addEventListener('click', () => callbacks.onNext());
     this.skip.addEventListener('click', () => callbacks.onSkip());
+    this.exploreFull.addEventListener('click', () => callbacks.onExploreFull());
     this.element = h(
       'section',
       { class: 'tutorial-card panel', attrs: { 'aria-label': 'Tutorial', 'aria-live': 'polite', hidden: '' } },
@@ -79,7 +83,7 @@ export class TutorialCard {
         this.title,
         this.body,
         this.arrows,
-        h('div', { class: 'tutorial-actions' }, [this.next]),
+        h('div', { class: 'tutorial-actions' }, [this.exploreFull, this.next]),
       ],
     );
   }
@@ -95,14 +99,15 @@ export class TutorialCard {
     this.dots.replaceChildren(
       ...Array.from({ length: total }, (_, i) => h('span', { class: `tutorial-dot${i < index ? ' is-done' : i === index ? ' is-current' : ''}` })),
     );
-    this.title.textContent = step.title;
+    this.title.textContent = snapshot.complete ? "You're ready to restore your world!" : step.title;
     // Mouse-and-keyboard screens read "Click"; touch screens read "Tap".
     const desktop = step.desktopBody !== undefined && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    this.body.textContent = desktop && step.desktopBody ? step.desktopBody : step.body;
+    this.body.textContent = snapshot.complete ? 'Match resources to bring islands to life.' : desktop && step.desktopBody ? step.desktopBody : step.body;
     this.arrows.replaceChildren(...(step.arrows ?? []).map(arrowChip));
     this.arrows.hidden = !step.arrows?.length;
-    this.next.hidden = step.advance !== 'next';
-    this.next.textContent = step.nextLabel ?? 'Next';
+    this.next.hidden = step.advance !== 'next' || (total === 8 && index === total - 1 && snapshot.complete !== true);
+    this.next.textContent = snapshot.complete ? "Start Today's Puzzle" : step.nextLabel ?? 'Next';
+    this.exploreFull.hidden = total !== 8 || index !== total - 1 || snapshot.complete !== true;
     // Always reachable, on every step: skipping ends the tutorial immediately and restores the real board.
     this.skip.hidden = false;
   }
