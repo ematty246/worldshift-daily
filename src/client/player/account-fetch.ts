@@ -1,5 +1,7 @@
 // One grant per open game. A tab holding an erased grant must never renew it
 // automatically and replay its pending saves into a newly created profile.
+import { requiresPlayerSession } from '../../shared/player/account-routes';
+
 let session: Promise<string | null> | undefined;
 
 async function readGrant() {
@@ -12,7 +14,7 @@ async function readGrant() {
 }
 
 export async function accountFetch(url: string, init: RequestInit) {
-  if (!/^\/api\/(player|progress|leaderboard|community|stats|settings|onboarding)(?:[/?]|$)/.test(url)) return fetch(url, init);
+  if (!requiresPlayerSession(url)) return fetch(url, init);
   session ??= readGrant().catch((error: unknown) => { session = undefined; throw error; });
   const token = await session;
   const headers = new Headers(init.headers);

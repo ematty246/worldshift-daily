@@ -63,6 +63,8 @@ It is a short, calm puzzle you can finish in a few minutes, and then you can wal
 4. Click or tap an island to select it, then slide it into an empty cell or turn it, so that matching ports on neighbouring islands face each other.
 5. Restore all six islands within ten moves to win a medal. Use **Practice** from the menu to play unlimited extra puzzles without touching your daily result.
 
+During normal gameplay, contextual Helpful Hints explain the mechanics. After eight seconds without an accepted gameplay action, an optional Clue offers guidance specific to the current puzzle.
+
 Both tutorials use isolated practice boards, can be skipped at any step, and can be replayed from **Help**. Tutorial play never changes daily progress or competitive results.
 
 ---
@@ -83,6 +85,19 @@ Both tutorials use isolated practice boards, can be skipped at any step, and can
 **Required and bonus resources.** Each island needs its *required* resources to become operational. *Bonus* resources are optional: they never block an island, but receiving all of them makes an operational island flourish. The island panel shows exactly what has arrived and what is still missing.
 
 **Restoration percentage.** The header shows how much of the world is restored. Islands that have received part of what they need earn partial credit; the figure stays below 100% until all six islands are operational.
+
+### Helpful Hints and Puzzle Clues
+
+**Helpful Hints** automatically explain island requirements, resource connections and gameplay mechanics using the current board. The compact hint bar can be dismissed for the session.
+
+**Puzzle Clues** offer optional, solution-aware guidance in Daily, Archive and Practice modes:
+
+- After eight seconds without an accepted gameplay action, a gently pulsing gold **Clue** button appears outside the HUD, below the moves counter. This is an inactivity trigger, not a time limit. Reduced motion disables the pulse.
+- Clicking Clue temporarily replaces the Helpful Hint with a partial clue derived from a verified solution for the current board and remaining moves. Relevant islands and, where appropriate, resource ports receive golden highlights.
+- The clue does not reveal exact destinations, rotation directions or the complete solution. It never performs a move, consumes a move or changes medal or ranking rules.
+- Close the clue with **×** to clear its highlights and restore the normal hint if it was not dismissed. A clue can be requested again.
+- Accepted moves, turns, Undo and Reset invalidate the previous clue and restart the inactivity timer. Guidance is suppressed during tutorials, cinematics, exploration, guided tours and open panels; clues are also disabled on exhausted boards. At 100% restoration all guidance disappears, releasing its layout space.
+- If the server proves that restoration is impossible within the remaining moves, it suggests Undo. If a bounded search cannot finish, it reports that a clue is temporarily unavailable instead.
 
 **Winning and losing.**
 
@@ -326,16 +341,17 @@ About three to five minutes:
 2. **Try Easy Practice** from the menu and restore the sample world. See the successful restoration cinematic, then press **Explore island** to walk around in first person before attempting the daily challenge.
 3. **Start today's puzzle.** Select Haven and read the inspector to see the resources the village needs.
 4. **Try a slide and a turn.** Watch the bridges, restoration percentage and move counter. Use **Undo** to see the move refunded.
-5. **Try Focus Camera** (`F` on desktop, the focus button in the radial ring on mobile), then exit it.
-6. **Open Settings** and change the time of day and weather.
-7. **Open the Leaderboard, Community and Profile panels** to see how verified results are counted for the subreddit.
-8. **Open the menu** and try the **Puzzle Archive**.
+5. **Try a Puzzle Clue.** On an unfinished board, wait eight seconds without making a move, click Clue and observe the partial guidance and golden highlights. Dismiss it or continue playing independently.
+6. **Try Focus Camera** (`F` on desktop, the focus button in the radial ring on mobile), then exit it.
+7. **Open Settings** and change the time of day and weather.
+8. **Open the Leaderboard, Community and Profile panels** to see how verified results are counted for the subreddit.
+9. **Open the menu** and try the **Puzzle Archive**.
 
 ---
 
 ## How WorldShift Daily addresses the judging criteria
 
-**Delightful UX.** First-time players can choose concise interactive onboarding or the comprehensive original 20-step tutorial. Short instructions, visual highlights and little upfront reading help players learn at their own pace; both tutorials can be skipped and replayed from Help on isolated boards. The inspector tells you what each island is missing, the ten-button radial ring puts every action under your thumb, and undo and reset are free. The reward for finishing is a world you can walk through.
+**Delightful UX.** First-time players can choose concise interactive onboarding or the comprehensive original 20-step tutorial. Short instructions, visual highlights and little upfront reading help players learn at their own pace; both tutorials can be skipped and replayed from Help on isolated boards. Contextual Helpful Hints explain the mechanics, and optional solution-aware Puzzle Clues guide players towards a verified solution without revealing the exact next move. The inspector tells you what each island is missing, the ten-button radial ring puts every action under your thumb, and undo and reset are free. The reward for finishing is a world you can walk through.
 
 **Polish.** Every island is a hand-designed miniature district with animated water, smoke, lights, residents and vehicles. There is a full day-night cycle and seven weather states, layered adaptive audio, a restoration cinematic, and consistent loading, empty and error states. Settings persist on the server, graphics quality adapts to the device, and a large automated test suite guards the rules.
 
@@ -354,9 +370,10 @@ Reddit post (iframe)
         │   fetch /api/*
         ▼
 Devvit server (Node, Hono routes)
- ├─ daily / modes / progress / leaderboard / community / stats / player / settings / onboarding
+ ├─ daily / modes / progress / leaderboard / community / stats / player / settings / onboarding / clue
  ├─ shared logic (pure TypeScript, also run by the client): puzzle engine, resource engine,
- │  daily generator, medals, leaderboard and community rules, settings
+ │  medals, leaderboard and community rules, settings
+ ├─ server-only daily generation and verified clue solver
  └─ Devvit Redis (one store per app installation) + trusted Reddit request context
 ```
 
@@ -364,13 +381,23 @@ Devvit server (Node, Hono routes)
 - **Server:** TypeScript on Node 24 with Hono routes, run by the Devvit serverless runtime. Identity comes only from Devvit's trusted request context; the browser cannot claim to be someone else.
 - **Shared code:** the puzzle and resource engines are plain TypeScript used by both sides, so the server can replay exactly what the client simulated.
 - **Verification:** daily results are accepted only after the server replays the submitted actions against the puzzle it generated itself and confirms a genuinely complete restoration within the move budget and the UTC day. This checks that the play was *legal*; it is not a guarantee against every possible kind of cheating (for example, someone solving the puzzle with outside help is indistinguishable from honest play).
-- **Daily solutions stay on the server.** The client receives the public puzzle and the medal thresholds, never the solution.
+- **Daily solutions stay on the server.** The client receives the public puzzle and the medal thresholds, never the complete solution or private generation seed.
+
+### Solution-aware clue architecture
+
+The protected `POST /api/clue` route retrieves the canonical puzzle for the requested mode and validates and replays the submitted legal action history. It reconstructs the current board and remaining move budget rather than trusting client-supplied board state.
+
+The solver first checks whether the generator's verified solution provides a valid path from the current arrangement. Otherwise it reuses the cached depth-four distance table and searches the legal board graph within the remaining move budget. Every candidate solution is replayed through the puzzle engine and resource simulator before a clue is derived. Fallback search is bounded by 300 ms and 180,000 forward states; a timeout is distinct from a proven lack of a solution.
+
+Requests use `accountFetch` and the existing privacy-session middleware, with caching, deduplication and rate limiting. The client discards stale responses after board or mode changes. Only partial clue text, relevant island IDs and an optional resource type are returned; the complete path, private seed, exact destination and rotation direction remain server-side.
 
 ---
 
 ## Performance
 
 Only optimisations present in the code are listed here, and no frame-rate figures are claimed.
+
+- **Clue computation.** Local focused tests observed approximately 5 ms for a warmed solver sample and approximately 200 ms for initial distance-table construction, normally warmed during puzzle generation. These are sample measurements, not guaranteed production response times.
 
 - **Lightweight entry.** The inline splash page is a few kilobytes of HTML, CSS and script and loads none of the 3D code. The heavy game bundle loads only when Play is pressed.
 - **Instanced rendering** for bridges, resource connections, atmosphere and civilisation props.
@@ -453,18 +480,24 @@ npm run launch         # deploy + production check, then devvit publish
 
 The existing public `puzzle.seed` remains the renderer and replay identifier. The server derives separate HMAC-SHA-256 inputs for target scheduling and scrambling. Replacing the v1 key would change released boards. A future rotation requires a new secret setting and a second date boundary, with v1 retained for archive and saved-game replay. [Devvit settings and secrets](https://developers.reddit.com/docs/capabilities/server/settings-and-secrets)
 
+The developer confirmed that the first keyed daily puzzle loaded successfully on 7 December 2026 after UTC rollover. The rollout instructions above are retained for reference; the released date boundary and original key must remain fixed.
+
 The optional `WORLDSHIFT_LAUNCH_DATE` controls challenge numbering and defaults to 2026-12-02.
 
 ---
 
 ## Testing and quality assurance
 
-The following results are from previous verified runs; the full regression suite was not rerun for the latest onboarding changes.
+The following results are from reported validation runs. The full regression suite was not rerun after the latest onboarding, hint and clue changes; focused runs may overlap and are not added to the full-suite total.
 
 | Check | Command | Result |
 | --- | --- | --- |
 | Previous full regression run | `npm run test:unit` | 1,064 tests in 223 suites: 1,064 passed, 0 failed, 0 skipped |
 | Latest targeted onboarding/tutorial run | `node --experimental-strip-types --no-warnings=ExperimentalWarning --test src/shared/onboarding/onboarding.test.ts src/shared/tutorial-radial.test.ts` | 26 tests passed, 0 failed (15 onboarding and 11 tutorial tests) |
+| Contextual hint and resource tests | Focused run | 21 passed |
+| Restored-board hint regression | Focused run | 2 passed |
+| Initial Clue system tests | Focused run | 9 passed |
+| Clue authentication and solver regression | Focused run | 12 passed |
 | Type-check | `npm run test:types` | Passed with no errors |
 | Lint | `npm run lint` | Passed with no errors |
 | Production build | `npm run build` | Succeeded (with the standard large-bundle notice for the Three.js game chunk) |
@@ -474,7 +507,9 @@ What each kind of test covers:
 
 - **Automated:** the puzzle engine, resource simulation, daily generator (including solvability and difficulty bands), medals, competitive verification, leaderboards, community totals, statistics, settings persistence, the radial layout, Focus Camera framing, camera and weather controllers, and guard tests that keep developer-only code out of the production bundle.
 - **Browser-emulated:** the screenshots in this README were driven through the real interface in headless Chrome at 1440 × 900 and at 390 × 844 with touch emulation, including a complete local playthrough.
-- **Still to do by hand:** playtesting in the installed Reddit post with a fresh signed-in account and as a logged-out guest; real phones in portrait (iOS Safari and Android Chrome); and verifying the links at the top of this README.
+- **Latest UI fixes:** type checking, lint and production build passed; no focused HUD test or browser automation was run for the final placement and dismissal fixes.
+- **Live Reddit verification:** the developer confirmed the Clue functionality, its UI fixes and successful loading of the first secure daily puzzle on 7 December 2026.
+- **Further manual coverage:** playtesting in the installed Reddit post with a fresh signed-in account and as a logged-out guest; real phones in portrait (iOS Safari and Android Chrome); and verifying the links at the top of this README.
 
 ---
 
@@ -492,7 +527,7 @@ Questions, bug reports and suggestions are welcome. The quickest route is to mes
 
 ### Community-driven improvements
 
-Community feedback raised settings resetting after reopening, a first-time **Save failed** notification, and the initial tutorial's length and learning curve. Redis-backed settings persistence and initialization fixes addressed the settings and startup issues. The onboarding now offers **Quick Start**, the comprehensive **Full Tutorial**, and **Skip & Play**. Thanks to **u/Same_Wave_2593** for genuine technical assistance, and **u/drmabry**, **u/SolariaHues**, **u/Simply_pheyie** and **u/quiqeu** for gameplay feedback. See the [public feedback thread](https://www.reddit.com/r/Devvit/comments/1ydguoe/).
+Community feedback raised settings resetting after reopening, a first-time **Save failed** notification, and the initial tutorial's length and learning curve. Redis-backed settings persistence and initialization fixes addressed the settings and startup issues. The onboarding now offers **Quick Start**, the comprehensive **Full Tutorial**, and **Skip & Play**. Thanks to **u/Same_Wave_2593** for genuine technical assistance, and **u/drmabry**, **u/SolariaHues**, **u/Simply_pheyie** **u/quiqeu** and **u/MichaelBenko** for gameplay feedback. Further feedback about the transition from onboarding to independent play, particularly on mobile, led to contextual Helpful Hints and optional solution-aware Puzzle Clues. See the [public feedback thread](https://www.reddit.com/r/Devvit/comments/1ydguoe/).
 
 ---
 

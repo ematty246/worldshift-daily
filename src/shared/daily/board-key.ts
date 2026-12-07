@@ -104,7 +104,7 @@ export function neighbourBoards(key: BoardKey): BoardKey[] {
 }
 
 /** The single legal engine action that turns `from` into `to` (they must be neighbours). */
-export function actionBetween(from: BoardKey, to: BoardKey): PuzzleAction {
+export function actionBetween(from: BoardKey, to: BoardKey): Exclude<PuzzleAction, { type: 'UNDO' | 'RESET' }> {
   const a = decodeBoard(from);
   const b = decodeBoard(to);
   for (let i = 0; i < ISLAND_ORDER.length; i += 1) {

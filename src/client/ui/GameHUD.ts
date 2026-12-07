@@ -6,9 +6,11 @@ import {
 import {
   DIRECTION_OFFSETS,
   RESOURCE_INFO,
+  RESOURCE_TYPES,
   type PortDirection,
 } from '../../shared/resource-types';
-import { contextualGameplayHint } from '../../shared/gameplay-hints';
+import { canShowPuzzleClue, clueSnapshotMatches, contextualGameplayHint, shouldShowGameplayGuidance } from '../../shared/gameplay-hints';
+import { historyToActions } from '../../shared/progress/progress';
 import { ARCHETYPE_DEFINITIONS, GRID_SIZE } from '../../shared/world-layout';
 import type { QualityPreference } from '../systems/PerformanceSystem';
 import {
@@ -101,11 +103,17 @@ import { VictoryGate } from '../../shared/cinematic/victory';
 import type { WorldEvent } from '../world/WorldStore';
 import { ExplorationHUD } from './ExplorationHUD';
 import type { OutcomeDetails } from './OutcomeCard';
+import { InactivityClueTimer } from '../../shared/gameplay-timer';
+import { accountFetch } from '../player/account-fetch';
 
 type PopoverName = OverlayId;
 
 /** Help and the resource legend: small panels that dock above the bottom toolbar. */
 type DockedName = 'help' | 'legend';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 
 export type HUDCallbacks = {
   readonly onReplayIntro: () => void;
@@ -165,10 +173,19 @@ export class GameHUD {
   private toastTimer = 0;
   private readonly contextualHint: HTMLElement;
   private readonly contextualHintText: HTMLElement;
+  private readonly contextualHintLabel: HTMLElement;
   private contextualHintDismissed = false;
   private contextualHintOverride: string | null = null;
   private contextualHintTimer = 0;
   private flowHintShown = false;
+  private readonly clueButton: HTMLButtonElement;
+  private readonly clueTimer = new InactivityClueTimer(
+    (callback, delay) => window.setTimeout(callback, delay),
+    (handle) => window.clearTimeout(handle),
+  );
+  private clueRequestId = 0;
+  private clueActive = false;
+  private readonly clueUnavailableText = 'Puzzle clues are temporarily unavailable. Keep playing.';
   private meterTimer = 0;
   /** Percentage on the meter; follows the simulation once the cascade wave has played. */
   private shownPercent = 0;
@@ -265,6 +282,12 @@ export class GameHUD {
     );
     this.movesValue = h('span', { class: 'stat-value', text: String(budget) });
     this.movesLabel = h('span', { class: 'stat-label', text: 'Moves' });
+    this.clueButton = h('button', {
+      class: 'clue-button',
+      text: 'Clue',
+      attrs: { type: 'button', hidden: '', 'aria-label': 'Show a puzzle clue' },
+    }, [icon('lightbulb')]);
+    this.clueButton.addEventListener('click', () => void this.requestPuzzleClue());
     this.movesEl = h(
       'div',
       {
@@ -628,15 +651,25 @@ export class GameHUD {
     });
     dismissHint.addEventListener('click', () => {
       this.contextualHintDismissed = true;
+      if (this.clueActive) {
+        this.clueRequestId += 1;
+        this.clueActive = false;
+        this.clueButton.disabled = false;
+        this.world.setClueHighlights([]);
+        this.world.setTutorialHighlight(null, null);
+        this.contextualHintOverride = null;
+        this.contextualHintLabel.textContent = 'Helpful Hint';
+      }
       this.contextualHint.hidden = true;
       this.requestLayout();
     });
+    this.contextualHintLabel = h('strong', { class: 'contextual-hint-label', text: 'Helpful Hint' });
     this.contextualHint = h('aside', {
       class: 'contextual-hint panel',
       attrs: { 'aria-label': 'Helpful Hint', role: 'group', hidden: '' },
     }, [
       icon('lightbulb'),
-      h('strong', { class: 'contextual-hint-label', text: 'Helpful Hint' }),
+      this.contextualHintLabel,
       this.contextualHintText,
       dismissHint,
     ]);
@@ -667,8 +700,9 @@ export class GameHUD {
       welcomeTrigger,
       this.toastEl,
     ]);
-    root.append(this.element);
+    root.append(this.element, this.clueButton);
     this.layoutParts = { brand, stats, cluster, compass };
+    this.positionClueButton();
     this.refreshCompass();
 
     // Any change in HUD footprint reframes the board (debounced to one measurement per frame).
@@ -740,6 +774,13 @@ export class GameHUD {
       this.game.onFeedback((feedback) => this.showFeedback(feedback))
     );
     this.cleanups.push(
+      this.game.onAccepted(() => this.resetClueAfterAction())
+    );
+    this.cleanups.push(this.confirmDialog.onVisibilityChange(() => {
+      this.refreshContextualHint();
+      this.requestLayout();
+    }));
+    this.cleanups.push(
       this.daily.subscribe((event) => {
         if (event.type === 'tick') this.dailyHeader.update();
         else if (event.type === 'notice') {
@@ -797,7 +838,8 @@ export class GameHUD {
     this.undoButton.addEventListener('click', () => this.game.undo());
     this.restartButton.addEventListener('click', () => this.onRestartClick());
     this.updateMoves();
-    this.cleanups.push(this.world.onFrame(() => { this.positionTag(); this.positionPointer(); this.positionRadial(); }));
+    this.refreshClueTimer();
+    this.cleanups.push(this.world.onFrame(() => { this.positionTag(); this.positionPointer(); this.positionRadial(); this.positionClueButton(); }));
     this.cleanups.push(watchRadialMode((radial) => this.onRadialModeChange(radial)));
     this.world.camera.onUserInteract = () => {
       this.world.selection.releaseFocus();
@@ -1615,12 +1657,16 @@ export class GameHUD {
   }
 
   private refreshContextualHint(): void {
-    const visible = !this.contextualHintDismissed && !this.tutorial.active && !this.element.classList.contains('is-intro') &&
+    this.refreshClueTimer();
+    const visible = shouldShowGameplayGuidance(this.world.store.evaluation.outcome === 'restored') &&
+      (!this.contextualHintDismissed || this.clueActive) && !this.tutorial.active && !this.element.classList.contains('is-intro') &&
       !this.world.director.active && !this.world.director.playingCinematic && this.overlay.open === null &&
       this.confirmDialog.element.hidden && this.shareDialog.element.hidden &&
       !(this.mobile.matches && this.inspector.isOpen);
     const changedVisibility = this.contextualHint.hidden === visible;
     this.contextualHint.hidden = !visible;
+    this.contextualHintLabel.textContent = this.clueActive ? 'Puzzle Clue' : 'Helpful Hint';
+    this.contextualHint.setAttribute('aria-label', this.clueActive ? 'Puzzle Clue' : 'Helpful Hint');
     let changedText = false;
     if (visible) {
       const text = this.contextualHintOverride ?? this.currentContextualHint();
@@ -1630,6 +1676,104 @@ export class GameHUD {
       }
     }
     if (changedVisibility || changedText) this.requestLayout();
+  }
+
+  private clueGameplayAllowed(): boolean {
+    return canShowPuzzleClue({
+      tutorial: this.tutorial.active,
+      intro: this.element.classList.contains('is-intro'),
+      cinematic: this.world.director.playingCinematic,
+      exploration: this.world.director.active,
+      modal: this.modes.isBusy || this.overlay.open !== null || !this.confirmDialog.element.hidden || !this.shareDialog.element.hidden || (this.mobile.matches && this.inspector.isOpen),
+      restored: this.world.store.evaluation.outcome === 'restored',
+      exhausted: this.world.store.evaluation.outcome !== 'playing',
+      movesRemaining: getRemainingMoves(this.game.state),
+    });
+  }
+
+  private refreshClueTimer(): void {
+    if (!this.clueGameplayAllowed()) {
+      this.clueTimer.stop();
+      this.clueButton.hidden = true;
+      this.clueButton.disabled = false;
+      if (this.clueActive) {
+        this.clueRequestId += 1;
+        this.clueActive = false;
+        this.world.setClueHighlights([]);
+        this.world.setTutorialHighlight(null, null);
+        this.contextualHintOverride = null;
+        this.contextualHintLabel.textContent = 'Helpful Hint';
+      }
+      return;
+    }
+    if (!this.clueButton.hidden || this.clueTimer.pending) return;
+    this.clueTimer.reset(() => {
+      if (this.clueGameplayAllowed()) this.clueButton.hidden = false;
+    });
+  }
+
+  private resetClueAfterAction(): void {
+    this.clueRequestId += 1;
+    this.clueTimer.stop();
+    this.clueButton.hidden = true;
+    this.clueButton.disabled = false;
+    this.clueActive = false;
+    this.world.setClueHighlights([]);
+    this.world.setTutorialHighlight(null, null);
+    this.contextualHintLabel.textContent = 'Helpful Hint';
+    this.refreshContextualHint();
+  }
+
+  private async requestPuzzleClue(): Promise<void> {
+    if (this.clueButton.hidden || !this.clueGameplayAllowed()) return;
+    const identity = this.modes.identity;
+    const actions = historyToActions(this.game.state.history);
+    const snapshot = JSON.stringify([identity.mode, identity.puzzleId, actions]);
+    const requestId = ++this.clueRequestId;
+    const isCurrent = (): boolean => requestId === this.clueRequestId && clueSnapshotMatches(snapshot, JSON.stringify([
+      this.modes.identity.mode,
+      this.modes.identity.puzzleId,
+      historyToActions(this.game.state.history),
+    ])) && this.clueGameplayAllowed();
+    this.clueActive = true;
+    this.clueButton.disabled = true;
+    this.contextualHintOverride = 'Checking this puzzle…';
+    this.refreshContextualHint();
+    try {
+      const response = await accountFetch('/api/clue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: identity.mode, puzzleId: identity.puzzleId, actions }),
+      });
+      const data: unknown = await response.json();
+      if (!isCurrent()) return;
+      if (!isRecord(data)) {
+        this.contextualHintOverride = this.clueUnavailableText;
+      } else {
+      const result = data;
+      const islandIds = Array.isArray(result['islandIds']) ? result['islandIds'].filter((id): id is string => typeof id === 'string') : [];
+      if (result['status'] === 'clue' && typeof result['text'] === 'string' && islandIds.length === (Array.isArray(result['islandIds']) ? result['islandIds'].length : -1)) {
+        this.contextualHintOverride = result['text'];
+        const resource = RESOURCE_TYPES.find((type) => type === result['resource']) ?? null;
+        this.world.setClueHighlights(islandIds, resource);
+      } else if (result['status'] === 'unsolvable') {
+        this.contextualHintOverride = 'Try Undo to recover moves and explore another approach.';
+        this.world.setClueHighlights([]);
+      } else {
+        this.contextualHintOverride = typeof result['message'] === 'string' ? result['message'] : this.clueUnavailableText;
+        this.world.setClueHighlights([]);
+      }
+      }
+    } catch {
+      if (isCurrent()) {
+        this.contextualHintOverride = this.clueUnavailableText;
+        this.world.setClueHighlights([]);
+      }
+    }
+    if (isCurrent()) {
+      this.clueButton.disabled = false;
+      this.refreshContextualHint();
+    }
   }
 
   private currentContextualHint(): string {
@@ -1644,7 +1788,7 @@ export class GameHUD {
         ? { name: island.name, report, profile: this.world.store.resources.islands[island.archetype] }
         : null,
       simulation,
-    });
+    }) ?? '';
   }
 
   private setContextualHintOverride(text: string | null): void {
@@ -1977,6 +2121,14 @@ export class GameHUD {
   }
 
   /** Every frame while an island is selected: follow it on screen, and step aside whenever something else owns the screen. */
+  private positionClueButton(): void {
+    const moves = this.movesEl.getBoundingClientRect();
+    const stats = this.layoutParts.stats.getBoundingClientRect();
+    const button = this.clueButton.getBoundingClientRect();
+    this.clueButton.style.left = `${moves.left + moves.width / 2 - button.width / 2}px`;
+    this.clueButton.style.top = `${stats.bottom + 8}px`;
+  }
+
   private positionRadial(): void {
     const id = this.snapshot.selected;
     if (!this.radialMode || !id) {
@@ -2585,6 +2737,7 @@ export class GameHUD {
   dispose(): void {
     window.clearTimeout(this.toastTimer);
     window.clearTimeout(this.contextualHintTimer);
+    this.clueTimer.stop();
     window.clearInterval(this.meterTimer);
     window.clearTimeout(this.percentTimer);
     window.clearTimeout(this.outcomeTimer);
@@ -2594,5 +2747,6 @@ export class GameHUD {
     for (const cleanup of this.cleanups) cleanup();
     this.inspector.dispose();
     this.element.remove();
+    this.clueButton.remove();
   }
 }

@@ -3,6 +3,7 @@ import type { IslandState, RestorationState } from '../../shared/world-types';
 import { RESTORATION_STATES } from '../../shared/world-types';
 import { ISLAND_RADIUS, cellToWorld } from '../../shared/world-layout';
 import type { PortView } from '../resources/PortRenderer';
+import type { ResourceType } from '../../shared/resource-types';
 import type { FrameInfo } from '../systems/AnimationSystem';
 import { IslandMaterials } from '../utils/MaterialPool';
 import { damp, easeInOutCubic } from '../utils/math';
@@ -68,6 +69,7 @@ export class IslandView {
   private readonly disposables: { dispose(): void }[];
   private readonly bloom: THREE.Mesh;
   private readonly bloomMaterial: THREE.MeshBasicMaterial;
+  private readonly clueRing: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
   private bloomT = -1;
   private level = 0;
   private appliedLevel = Number.NaN;
@@ -124,6 +126,14 @@ export class IslandView {
     this.bloom.visible = false;
     this.bloom.position.y = 0.05;
     this.float.add(this.bloom);
+    this.clueRing = new THREE.Mesh(
+      new THREE.TorusGeometry(3.25, 0.055, 6, 48),
+      new THREE.MeshBasicMaterial({ color: 0xe9bc65, transparent: true, opacity: 0.62, depthWrite: false }),
+    );
+    this.clueRing.rotation.x = Math.PI / 2;
+    this.clueRing.position.y = 0.07;
+    this.clueRing.visible = false;
+    this.float.add(this.clueRing);
 
     this.syncTransform();
     this.applyLevel(restorationLevel(parts.state.restoration));
@@ -273,6 +283,14 @@ export class IslandView {
     this.hinted = on;
   }
 
+  setClueResource(resource: ResourceType | null): void {
+    for (const port of this.ports) port.setClueHighlighted(resource !== null && port.spec.resource === resource);
+  }
+
+  setClueHighlight(on: boolean): void {
+    this.clueRing.visible = on;
+  }
+
   /**
    * Starts animating from where the island currently is to its logical cell and
    * orientation, taking the short way round. With reduced motion it jumps.
@@ -419,6 +437,8 @@ export class IslandView {
     this.materials.dispose();
     this.groundGlow.dispose();
     this.bloomMaterial.dispose();
+    this.clueRing.geometry.dispose();
+    this.clueRing.material.dispose();
     for (const set of this.sets) set.mesh.dispose();
     for (const item of this.disposables) item.dispose();
     this.root.removeFromParent();

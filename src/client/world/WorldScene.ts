@@ -6,6 +6,7 @@ import { DIRECTION_OFFSETS, oppositeDirection } from '../../shared/resource-type
 import { ISLAND_RADIUS, cellToWorld, worldDirectionOf } from '../../shared/world-layout';
 import { ndcToOverlay, type OverlayOrigin } from '../../shared/ui/radial-layout';
 import type { GridCell } from '../../shared/world-types';
+import type { ResourceType } from '../../shared/resource-types';
 import { IslandFactory } from '../islands/IslandFactory';
 import type { IslandView } from '../islands/IslandView';
 import { ConnectionRenderer, type LinkSpec } from '../resources/ConnectionRenderer';
@@ -447,6 +448,17 @@ export class WorldScene {
     for (const view of this.views.values()) view.setHint(view.id === islandId);
     this.hintCell = cell;
     this.destinationsDirty = true;
+  }
+
+  /** Solution-aware clue targets share the existing restrained island glow, without a camera or board overlay. */
+  setClueHighlights(islandIds: readonly string[], resource: ResourceType | null = null): void {
+    const targets = new Set(islandIds);
+    for (const view of this.views.values()) {
+      const target = targets.has(view.id);
+      view.setHint(target);
+      view.setClueHighlight(target);
+      view.setClueResource(target ? resource : null);
+    }
   }
 
   private readonly discCenter = new THREE.Vector3();

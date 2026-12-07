@@ -13,6 +13,32 @@ export type GameplayHintInput = {
   readonly simulation: ResourceSimulationResult;
 };
 
+export const CLUE_INACTIVITY_MS = 8000;
+
+export type ClueEligibilityInput = {
+  readonly tutorial: boolean;
+  readonly intro: boolean;
+  readonly cinematic: boolean;
+  readonly exploration: boolean;
+  readonly modal: boolean;
+  readonly restored: boolean;
+  readonly exhausted: boolean;
+  readonly movesRemaining: number;
+};
+
+export function canShowPuzzleClue(input: ClueEligibilityInput): boolean {
+  return !input.tutorial && !input.intro && !input.cinematic && !input.exploration && !input.modal &&
+    !input.restored && !input.exhausted && input.movesRemaining > 0;
+}
+
+export function clueSnapshotMatches(captured: string, current: string): boolean {
+  return captured === current;
+}
+
+export function shouldShowGameplayGuidance(restored: boolean): boolean {
+  return !restored;
+}
+
 function listResources(resources: readonly (typeof RESOURCE_TYPES)[number][]): string {
   if (resources.length < 2) return resources[0] ? RESOURCE_INFO[resources[0]].label : '';
   const labels = resources.map((resource) => RESOURCE_INFO[resource].label);
@@ -20,8 +46,8 @@ function listResources(resources: readonly (typeof RESOURCE_TYPES)[number][]): s
   return `${labels.join(', ')} and ${last ?? ''}`;
 }
 
-export function contextualGameplayHint(input: GameplayHintInput): string {
-  if (input.restored) return 'Civilization restored! Explore the world you rebuilt.';
+export function contextualGameplayHint(input: GameplayHintInput): string | null {
+  if (input.restored) return null;
   if (input.movesRemaining <= 3) return 'Running low on moves? Undo refunds your last move.';
   if (!input.selected) return 'Select an island to discover what resources it needs.';
 

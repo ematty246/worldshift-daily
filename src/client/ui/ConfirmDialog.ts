@@ -23,6 +23,7 @@ export class ConfirmDialog {
   private readonly cancelButton: HTMLButtonElement;
   private resolver: ((answer: boolean) => void) | null = null;
   private opener: Element | null = null;
+  private readonly visibilityListeners = new Set<(open: boolean) => void>();
 
   constructor() {
     this.text = h('p', { class: 'confirm-text' });
@@ -57,6 +58,11 @@ export class ConfirmDialog {
     return !this.element.hidden;
   }
 
+  onVisibilityChange(listener: (open: boolean) => void): () => void {
+    this.visibilityListeners.add(listener);
+    return () => this.visibilityListeners.delete(listener);
+  }
+
   /** Optional labels let the same card serve other confirmations (e.g. leaving the tutorial). */
   ask(message: string, labels: ConfirmLabels = DEFAULT_LABELS): Promise<boolean> {
     // A second request while one is open cancels the first.
@@ -67,6 +73,7 @@ export class ConfirmDialog {
     this.confirmButton.textContent = labels.confirm;
     this.cancelButton.textContent = labels.cancel;
     this.element.hidden = false;
+    for (const listener of this.visibilityListeners) listener(true);
     this.cancelButton.focus();
     return new Promise<boolean>((resolve) => {
       this.resolver = resolve;
@@ -77,6 +84,7 @@ export class ConfirmDialog {
     const resolve = this.resolver;
     this.resolver = null;
     this.element.hidden = true;
+    for (const listener of this.visibilityListeners) listener(false);
     if (this.opener instanceof HTMLElement) this.opener.focus();
     this.opener = null;
     resolve?.(answer);

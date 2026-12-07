@@ -459,6 +459,51 @@ select {
   display: none;
 }
 
+.clue-button {
+  position: fixed;
+  z-index: 30;
+  min-width: 58px;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid rgba(233, 188, 101, 0.74);
+  border-radius: 999px;
+  background: rgba(23, 34, 49, 0.96);
+  color: var(--amber);
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.clue-button .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.clue-button[hidden] {
+  display: none;
+}
+
+.clue-button:not([hidden]) {
+  animation: clue-pulse 3.2s ease-in-out infinite;
+}
+
+@keyframes clue-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(233, 188, 101, 0.04); }
+  50% { box-shadow: 0 0 10px 2px rgba(233, 188, 101, 0.24); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clue-button:not([hidden]) { animation: none; }
+}
+
+@media (max-width: 720px) {
+  .clue-button { min-height: 44px; }
+}
+
 .contextual-hint > .icon {
   width: 20px;
   height: 20px;

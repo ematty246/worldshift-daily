@@ -172,6 +172,11 @@ export class ModeService {
     };
   }
 
+  /** Private verified generation reused by server-only clue computation. */
+  getArchiveGeneration(dateKey: string): Promise<DailyGeneration> {
+    return this.archiveGenerations.getGeneration(dateKey);
+  }
+
   /**
    * Pre-generates the most recent archived days (yesterday and back) so the top of the archive opens
    * instantly. Neighbouring days share most of their repeat-history work, so only the first is slow.

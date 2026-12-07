@@ -83,6 +83,7 @@ export class PortView {
   private readonly dashes: THREE.Mesh;
   private readonly cross: THREE.Mesh;
   private highlighted = false;
+  private clueHighlighted = false;
   private lift = 0;
   private spin = 0;
   private status: PortStatus;
@@ -137,6 +138,11 @@ export class PortView {
     this.applyStatus();
   }
 
+  setClueHighlighted(highlighted: boolean): void {
+    this.clueHighlighted = highlighted;
+    this.applyStatus();
+  }
+
   private applyStatus(): void {
     const look = this.renderer.lookFor(this.spec.resource, this.status);
     this.ring.material = look.ring;
@@ -146,12 +152,12 @@ export class PortView {
     this.spin = look.spin;
     this.glyph.material = this.renderer.glyphMaterial(
       this.spec.resource,
-      this.highlighted || this.status === 'connected',
+      this.highlighted || this.clueHighlighted || this.status === 'connected',
     );
   }
 
   update(dt: number): void {
-    this.lift = damp(this.lift, this.highlighted ? 1 : 0, 9, dt);
+    this.lift = damp(this.lift, this.highlighted || this.clueHighlighted ? 1 : 0, 9, dt);
     this.beacon.position.y = BEACON_Y + this.lift * 0.12;
     this.beacon.scale.setScalar(1 + this.lift * 0.25);
     if (this.spin !== 0) this.dashes.rotation.y += dt * this.spin;
