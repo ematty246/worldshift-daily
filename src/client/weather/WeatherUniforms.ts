@@ -7,6 +7,9 @@ import * as THREE from 'three';
  * there are. No shader is recompiled when values change.
  */
 export const WEATHER_UNIFORMS = {
+  rooms: { value: Array.from({length:12},()=>new THREE.Vector4()) },
+  roomAxes: { value: Array.from({length:12},()=>new THREE.Vector4()) },
+  roomCount: { value: 0 },
   /** Unit wind direction (toward) in world XZ. */
   windDir: { value: new THREE.Vector2(1, 0) },
   /** Effective wind strength 0‒~1.3 (gusts included, reduced-motion damped). */

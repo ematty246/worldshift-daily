@@ -25,6 +25,9 @@ uniform float uSize;
 uniform float uSway;
 uniform float uNearFade;
 uniform float uIntensity;
+uniform vec4 uRooms[12];
+uniform vec4 uRoomAxes[12];
+uniform int uRoomCount;
 uniform vec4 uShelter;
 uniform vec2 uShelterY;
 varying float vAlpha;
@@ -47,6 +50,12 @@ void main() {
   v.xy += position.xy * size;
   // Nothing falls inside the sheltered cylinder (the enclosed observation room).
   float sheltered = uShelter.w * step(length(pos.xz - uShelter.xy), uShelter.z) * step(uShelterY.x, pos.y) * step(pos.y, uShelterY.y);
+  for(int i=0;i<12;i++) {
+    if(i>=uRoomCount) break;
+    vec2 delta=pos.xz-uRooms[i].xy;
+    vec2 q=vec2(delta.x*uRoomAxes[i].x-delta.y*uRoomAxes[i].y,delta.x*uRoomAxes[i].y+delta.y*uRoomAxes[i].x);
+    sheltered=max(sheltered,step(abs(q.x),uRooms[i].z)*step(abs(q.y),uRooms[i].w)*step(uRoomAxes[i].z,pos.y)*step(pos.y,uRoomAxes[i].w));
+  }
   vAlpha = uIntensity * fade * (1.0 - sheltered) * smoothstep(uNearFade, uNearFade * 1.8, -v.z) * (0.55 + 0.45 * aSeed.y);
   vUv = position.xy;
   vec4 mvPosition = vec4(v, 1.0);
@@ -118,7 +127,7 @@ export class SnowRenderer {
       depthWrite: false,
       fog: true,
       side: THREE.DoubleSide,
-      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uPTime: WEATHER_UNIFORMS.particleTime, uShelter: WEATHER_UNIFORMS.shelter, uShelterY: WEATHER_UNIFORMS.shelterY, ...this.uniforms },
+      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uPTime: WEATHER_UNIFORMS.particleTime, uRooms: WEATHER_UNIFORMS.rooms, uRoomAxes: WEATHER_UNIFORMS.roomAxes, uRoomCount: WEATHER_UNIFORMS.roomCount, uShelter: WEATHER_UNIFORMS.shelter, uShelterY: WEATHER_UNIFORMS.shelterY, ...this.uniforms },
     });
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.name = 'weather-snow';

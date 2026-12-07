@@ -5,6 +5,7 @@ import { generateDailyPuzzle, type DailyGeneration } from '../daily/daily-genera
 import { DailyService } from '../daily/daily-service.ts';
 import { awardMedal, computeRating } from '../daily/rating.ts';
 import { ModeService } from '../modes/mode-service.ts';
+import { generatePracticePuzzle } from '../modes/practice-generator.ts';
 import { RateLimiter } from '../modes/rate-limit.ts';
 import type { ContextSnapshot, IdentitySource } from '../player/identity.ts';
 import { replayActions, resetPuzzle, type PuzzleAction } from '../puzzle-engine.ts';
@@ -222,6 +223,9 @@ void describe('mode isolation, accounts and rollover', () => {
     assert.ok(daily.ok && archive.ok);
     assert.equal(daily.progress?.movesUsed, 1);
     assert.equal(archive.progress?.movesUsed, 2);
+    const practiceGeneration = generatePracticePuzzle('easy', 'abc234');
+    const practice = await service.save(ALICE, req('practice', 'practice-easy-abc234', 0, toSaved(practiceGeneration.secret.solution).slice(0, 1)));
+    assert.ok(practice.ok);
   });
 
   void it("one player's progress is never visible to another", async () => {

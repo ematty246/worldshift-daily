@@ -43,6 +43,7 @@ export class GameController {
   private readonly acceptedListeners = new Set<(action: PuzzleAction) => void>();
   private readonly rejectedListeners = new Set<(action: PuzzleAction) => void>();
   private guard: ActionGuard | null = null;
+  private readonly additionalGuards = new Set<ActionGuard>();
 
   constructor(
     private readonly store: WorldStore,
@@ -55,6 +56,11 @@ export class GameController {
 
   setGuard(guard: ActionGuard | null): void {
     this.guard = guard;
+  }
+
+  addGuard(guard: ActionGuard): () => void {
+    this.additionalGuards.add(guard);
+    return () => this.additionalGuards.delete(guard);
   }
 
   onFeedback(listener: (feedback: Feedback) => void): () => void {
@@ -113,7 +119,7 @@ export class GameController {
       this.reject(action);
       return { ok: false, reason: 'blocked', message };
     }
-    const blocked = this.guard?.(action) ?? null;
+    const blocked = this.guard?.(action) ?? [...this.additionalGuards].map((check) => check(action)).find((message) => message !== null) ?? null;
     if (blocked !== null) {
       this.say({ tone: 'warn', message: blocked });
       this.reject(action);

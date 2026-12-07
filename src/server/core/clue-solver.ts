@@ -4,7 +4,7 @@ import { DEFAULT_RESOURCE_CONFIGURATION } from '../../shared/resource-model.ts';
 import { RESOURCE_INFO, RESOURCE_TYPES, type ResourceType } from '../../shared/resource-types.ts';
 import { RESTORED_BOARDS_V1 } from '../../shared/daily/restored-boards.ts';
 import { actionBetween, encodeBoard, ISLAND_ORDER, neighbourBoards, type BoardKey } from '../../shared/daily/board-key.ts';
-import { BACKWARD_DEPTH, backwardDistances } from '../../shared/daily/solution-distance.ts';
+import { BACKWARD_DEPTH, FORWARD_DEPTH, backwardDistances } from '../../shared/daily/solution-distance.ts';
 
 export type VerifiedClue = { readonly status: 'clue'; readonly text: string; readonly islandIds: readonly string[]; readonly resource?: ResourceType };
 export type ClueSearchResult = VerifiedClue | { readonly status: 'unsolvable' } | { readonly status: 'unavailable' };
@@ -133,7 +133,12 @@ export function findVerifiedClue(current: PuzzleState, remaining: number, now: (
     frontier = next;
   }
 
-  if (!meeting) return { status: 'unsolvable' };
+  // The distance table reaches only four actions from a restored board and
+  // the forward search is deliberately capped at four. Together that proves
+  // absence only for budgets up to eight. At nine or ten moves, reaching the
+  // node/time cap (or exhausting this shallower search) says nothing about the
+  // unexplored layers, so never report those boards as unsolvable.
+  if (!meeting) return remaining <= FORWARD_DEPTH + BACKWARD_DEPTH ? { status: 'unsolvable' } : { status: 'unavailable' };
   const boards = reconstruct(meeting, forward, back);
   if (!boards) return { status: 'unavailable' };
   const actions = verifiedPath(current, boards);

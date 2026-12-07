@@ -1,3 +1,4 @@
+import { interiorsOf, interiorPoint, interiorFloor, type InteriorDoor } from './interiors.ts';
 import type { IslandBlueprint, WalkSurface } from '../island-design/blueprint-types.ts';
 import { createIslandShape, surfaceHeight, type IslandShape } from '../island-design/island-terrain.ts';
 import { ROOF_THICKNESS, ROOM_HEIGHT, towerBoxes, watchtowerOf } from '../island-design/watchtower.ts';
@@ -23,7 +24,7 @@ import type { IslandArchetype } from '../world-types.ts';
  */
 export type CollisionCircle = { readonly id: string; readonly x: number; readonly z: number; readonly r: number; readonly top: number; readonly clearAbove?: number; readonly floor?: number };
 /** Oriented box: centre, half extents and the structure's yaw (three.js rotation.y convention). */
-export type CollisionBox = { readonly id: string; readonly x: number; readonly z: number; readonly hw: number; readonly hd: number; readonly cos: number; readonly sin: number; readonly top: number; readonly clearAbove?: number; readonly floor?: number };
+export type CollisionBox = { disabled?: boolean; readonly id: string; readonly x: number; readonly z: number; readonly hw: number; readonly hd: number; readonly cos: number; readonly sin: number; readonly top: number; readonly clearAbove?: number; readonly floor?: number };
 
 /**
  * Phase 7G.2: a person, animal or vehicle standing near the walker (island-local circle and the height of the ground
@@ -37,6 +38,7 @@ export type TreeObstacle = { readonly x: number; readonly z: number; readonly ra
 export type WalkPoint = { x: number; z: number; y?: number };
 
 export type WalkWorld = {
+  readonly interiorDoors: (InteriorDoor & { collider: CollisionBox })[];
   readonly archetype: IslandArchetype;
   readonly blueprint: IslandBlueprint;
   readonly shape: IslandShape;
@@ -79,7 +81,7 @@ const ENTRANCES: Readonly<Record<IslandArchetype, readonly { x: number; z: numbe
 };
 
 export function groundHeight(world: Pick<WalkWorld, 'blueprint'>, x: number, z: number): number {
-  return surfaceHeight(world.blueprint.terrain, x, z);
+  return interiorFloor(world.blueprint, x, z, surfaceHeight(world.blueprint.terrain, x, z));
 }
 
 /** Highest step a walker climbs without a slope (a stair tread, the lip of a deck or a bridge platform). */
@@ -211,7 +213,7 @@ function isVoid(world: FloorWorld, x: number, z: number): boolean {
  * Terrain height at (x, z), or -Infinity beyond the island's rim (open air: a bridge there is the only floor).
  */
 export function groundOrVoid(world: FloorWorld, x: number, z: number): number {
-  return isVoid(world, x, z) ? -Infinity : surfaceHeight(world.blueprint.terrain, x, z);
+  return isVoid(world, x, z) ? -Infinity : interiorFloor(world.blueprint, x, z, surfaceHeight(world.blueprint.terrain, x, z));
 }
 
 /**
@@ -275,7 +277,20 @@ export function buildWalkWorld(blueprint: IslandBlueprint, seed: number, trees: 
   const shape = createIslandShape(blueprint.terrain, seed);
   const boxes: CollisionBox[] = [];
   const circles: CollisionCircle[] = [];
+  const interiorDoors: WalkWorld['interiorDoors'] = [];
+  const rooms = interiorsOf(blueprint);
   for (const s of blueprint.structures) {
+    const room = rooms.find(r => r.structure.id === s.id);
+    if (room) {
+      for (const part of room.parts) {
+        const p = interiorPoint(s, part.x, part.y, part.z);
+        boxes.push({id:s.id+':'+part.id,x:p.x,z:p.z,hw:part.w/2,hd:part.d/2,cos:Math.cos(s.rotation),sin:Math.sin(s.rotation),top:part.y+part.h});
+      }
+      const p=interiorPoint(s,room.doorX,room.floor,s.depth/2);
+      const collider: CollisionBox={id:s.id+':door',x:p.x,z:p.z,hw:room.doorWidth/2,hd:0.007,cos:Math.cos(s.rotation),sin:Math.sin(s.rotation),top:room.floor+0.19};
+      boxes.push(collider); interiorDoors.push({room,collider,open:0,target:0});
+      continue;
+    }
     // Every structure is open above its own top, so a walker on a deck passes over the lookout below it.
     // The watchtower is not a solid block: its lobby, elevator car and observation room are walls (`towerBoxes`).
     if (s.kind === 'watchtower') {
@@ -302,7 +317,7 @@ export function buildWalkWorld(blueprint: IslandBlueprint, seed: number, trees: 
     circles.push({ id: `tree-${i}`, x: t.x, z: t.z, r: Math.max(TRUNK_MIN, t.radius * 0.4), top, clearAbove: top });
   });
   rocks.forEach((r, i) => circles.push({ id: `rock-${i}`, x: r.x, z: r.z, r: r.radius, top: r.top, clearAbove: r.top }));
-  const partial: Omit<WalkWorld, 'entrance'> = { archetype: blueprint.archetype, blueprint, shape, circles, boxes, extraSurfaces: [], crowd: [] };
+  const partial: Omit<WalkWorld, 'entrance'> = { archetype: blueprint.archetype, blueprint, shape, circles, boxes, interiorDoors, extraSurfaces: [], crowd: [] };
   const entrance = findEntrance(partial);
   return { ...partial, entrance };
 }
@@ -359,6 +374,7 @@ export function clearance(world: Pick<WalkWorld, 'circles' | 'boxes'> & Partial<
   let best = Infinity;
   for (const c of world.circles) if (blocks(c, feet, elevated)) best = Math.min(best, Math.hypot(x - c.x, z - c.z) - c.r);
   for (const b of world.boxes) {
+    if (b.disabled) continue;
     if (!blocks(b, feet, elevated)) continue;
     boxContact(b, x, z, contact);
     best = Math.min(best, contact.d);
@@ -375,6 +391,7 @@ export function clearanceAt(world: Pick<WalkWorld, 'circles' | 'boxes'>, x: numb
   let best = Infinity;
   for (const c of world.circles) if (c.top > y - 0.04 && (c.floor === undefined || y >= c.floor - 0.04)) best = Math.min(best, Math.hypot(x - c.x, z - c.z) - c.r);
   for (const b of world.boxes) {
+    if (b.disabled) continue;
     if (b.top <= y - 0.04) continue;
     if (b.floor !== undefined && y < b.floor - 0.04) continue;
     boxContact(b, x, z, contact);
@@ -425,6 +442,7 @@ function resolve(world: WalkWorld, p: WalkPoint, y: number): void {
       }
     }
     for (const b of world.boxes) {
+    if (b.disabled) continue;
       if (!blocks(b, y, elevated)) continue;
       boxContact(b, p.x, p.z, contact);
       if (contact.d < WALK_RADIUS) {

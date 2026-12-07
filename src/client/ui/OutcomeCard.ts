@@ -132,6 +132,7 @@ export class OutcomeCard {
       return;
     }
     const { identity } = details;
+    this.element.dataset['mode'] = identity.mode;
     const restored = details.outcome === 'restored';
     this.element.classList.toggle('is-victory', restored);
     this.element.classList.toggle(
@@ -304,6 +305,7 @@ export class OutcomeCard {
     }
     this.element.hidden = false;
   }
+
 
   /**
    * Lays the secondary actions out in a two-column grid. Share only exists in the grid once the server has verified

@@ -8,6 +8,8 @@ import {
   type TerrainDesign,
 } from '../../shared/island-design/island-terrain';
 import { clamp, smoothstep } from '../utils/math';
+import type { InteriorTerrainCutout } from '../../shared/exploration/interiors';
+import { subtractTerrainCutout, type TerrainVertex } from '../../shared/exploration/terrain-cutouts';
 
 /** Kept for archetype modules: the perimeter/inside test of an island. */
 export type TerrainShape = IslandShape;
@@ -25,6 +27,7 @@ export type TerrainInput = {
   readonly seed: number;
   readonly occluders: readonly Occluder[];
   readonly depressions: readonly Depression[];
+  readonly cutouts?: readonly InteriorTerrainCutout[];
 };
 
 export type TerrainGeometry = {
@@ -37,6 +40,37 @@ const TOP_SEGMENTS = 80;
 const TOP_RINGS = 26;
 const BODY_SEGMENTS = 72;
 const LIP_DROP = 0.17;
+
+/** Removes exact rotated rectangles from a terrain surface, preserving interpolated edge height and colour. */
+export function cutTerrainSurface(geometry: THREE.BufferGeometry, cutouts: readonly InteriorTerrainCutout[]): THREE.BufferGeometry {
+  if(cutouts.length===0)return geometry;
+  const position=geometry.getAttribute('position'),color=geometry.getAttribute('color'),index=geometry.getIndex();
+  if(!position||!color)return geometry;
+  const output: TerrainVertex[]=[];
+  const bounds=cutouts.map(cut=>{const c=Math.cos(cut.rotation),s=Math.sin(cut.rotation),ex=Math.abs(c)*cut.width/2+Math.abs(s)*cut.depth/2,ez=Math.abs(s)*cut.width/2+Math.abs(c)*cut.depth/2;return{cut,minX:cut.x-ex,maxX:cut.x+ex,minZ:cut.z-ez,maxZ:cut.z+ez};});
+  const count=index?.count??position.count;
+  const vertex=(i:number):TerrainVertex=>[position.getX(i),position.getY(i),position.getZ(i),color.getX(i),color.getY(i),color.getZ(i)];
+  for(let i=0;i+2<count;i+=3){
+    const tri=index?[vertex(index.getX(i)),vertex(index.getX(i+1)),vertex(index.getX(i+2))]:[vertex(i),vertex(i+1),vertex(i+2)];
+    let polygons=[tri];
+    const minX=Math.min(tri[0]?.[0]??0,tri[1]?.[0]??0,tri[2]?.[0]??0),maxX=Math.max(tri[0]?.[0]??0,tri[1]?.[0]??0,tri[2]?.[0]??0),minZ=Math.min(tri[0]?.[2]??0,tri[1]?.[2]??0,tri[2]?.[2]??0),maxZ=Math.max(tri[0]?.[2]??0,tri[1]?.[2]??0,tri[2]?.[2]??0);
+    for(const boundsForCut of bounds){
+      const {cut}=boundsForCut;
+      if(maxX<boundsForCut.minX||minX>boundsForCut.maxX||maxZ<boundsForCut.minZ||minZ>boundsForCut.maxZ)continue;
+      polygons=polygons.flatMap(poly=>subtractTerrainCutout(poly,cut));
+      if(polygons.length===0)break;
+    }
+    for(const poly of polygons)for(let j=1;j<poly.length-1;j++){
+      const a=poly[0],b=poly[j],c=poly[j+1];if(!a||!b||!c)continue;
+      output.push(a,b,c);
+    }
+  }
+  const result=new THREE.BufferGeometry();
+  result.setAttribute('position',new THREE.Float32BufferAttribute(output.flatMap(p=>p.slice(0,3)),3));
+  result.setAttribute('color',new THREE.Float32BufferAttribute(output.flatMap(p=>p.slice(3,6)),3));
+  result.computeVertexNormals();result.computeBoundingSphere();
+  return result;
+}
 
 function hash2(x: number, z: number, seed: number): number {
   const s = Math.sin(x * 127.1 + z * 311.7 + seed * 0.013) * 43758.5453;
@@ -220,7 +254,7 @@ function buildTop(input: TerrainInput, shape: TerrainShape): THREE.BufferGeometr
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
-  return geometry;
+  return input.cutouts?.length ? cutTerrainSurface(geometry,input.cutouts) : geometry;
 }
 
 type Band = { y: number; scale: number; jitter: number; yJitter: number; columnar: number; color: THREE.Color };

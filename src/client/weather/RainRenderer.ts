@@ -24,6 +24,9 @@ uniform float uLen;
 uniform float uWidthK;
 uniform float uNearFade;
 uniform float uIntensity;
+uniform vec4 uRooms[12];
+uniform vec4 uRoomAxes[12];
+uniform int uRoomCount;
 uniform vec4 uShelter;
 uniform vec2 uShelterY;
 varying float vAlpha;
@@ -45,6 +48,12 @@ void main() {
   v.xy += side * position.x * width;
   // Nothing falls inside the sheltered cylinder (the enclosed observation room): roofed over, glass all round.
   float sheltered = uShelter.w * step(length(top.xz - uShelter.xy), uShelter.z) * step(uShelterY.x, top.y) * step(top.y, uShelterY.y);
+  for(int i=0;i<12;i++) {
+    if(i>=uRoomCount) break;
+    vec2 delta=top.xz-uRooms[i].xy;
+    vec2 q=vec2(delta.x*uRoomAxes[i].x-delta.y*uRoomAxes[i].y,delta.x*uRoomAxes[i].y+delta.y*uRoomAxes[i].x);
+    sheltered=max(sheltered,step(abs(q.x),uRooms[i].z)*step(abs(q.y),uRooms[i].w)*step(uRoomAxes[i].z,top.y)*step(top.y,uRoomAxes[i].w));
+  }
   vAlpha = uIntensity * fade * (1.0 - sheltered) * smoothstep(uNearFade, uNearFade * 1.8, -v.z);
   vUv = position.xy;
   vec4 mvPosition = vec4(v, 1.0);
@@ -125,7 +134,7 @@ export class RainRenderer {
       fog: true,
       // Streak quads are built in view space; their winding depends on the fall direction.
       side: THREE.DoubleSide,
-      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uPTime: WEATHER_UNIFORMS.particleTime, uShelter: WEATHER_UNIFORMS.shelter, uShelterY: WEATHER_UNIFORMS.shelterY, ...this.uniforms },
+      uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uPTime: WEATHER_UNIFORMS.particleTime, uRooms: WEATHER_UNIFORMS.rooms, uRoomAxes: WEATHER_UNIFORMS.roomAxes, uRoomCount: WEATHER_UNIFORMS.roomCount, uShelter: WEATHER_UNIFORMS.shelter, uShelterY: WEATHER_UNIFORMS.shelterY, ...this.uniforms },
     });
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.name = 'weather-rain';

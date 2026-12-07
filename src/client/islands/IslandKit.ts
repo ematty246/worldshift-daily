@@ -181,6 +181,7 @@ export type GeneratedRock = { readonly x: number; readonly z: number; readonly r
 export type ElevatorRig = { set(floorY: number, doorOpen: number): void };
 
 export type IslandEffectRefs = {
+  readonly interiorDoors: Map<string, { set(open: number): void }>;
   /** Objects with a restoration-driven water look (surfaces, channels, falls). */
   readonly water: { apply(level: number): void }[];
   /** Meshes of falling water (Phase 7D effect anchors read their bounds). */
@@ -193,6 +194,7 @@ export type IslandEffectRefs = {
 
 export type IslandBuildResult = {
   readonly merged: Map<MaterialKey, THREE.BufferGeometry>;
+  readonly interiors: Map<string, { readonly merged: Map<MaterialKey, THREE.BufferGeometry>; readonly objects: THREE.Object3D[] }>;
   readonly sets: InstanceSet[];
   readonly animators: IslandAnimator[];
   readonly objects: THREE.Object3D[];
@@ -214,11 +216,14 @@ export class IslandKit {
   private readonly setsByKey = new Map<string, InstanceSetBuilder>();
   private readonly animators: IslandAnimator[] = [];
   private readonly objects: THREE.Object3D[] = [];
+  private readonly interiorBuffers = new Map<string, MergeBuffer<MaterialKey>>();
+  private readonly interiorObjects = new Map<string, THREE.Object3D[]>();
+  private activeInterior: string | null = null;
   private readonly reservations: Reservation[] = [];
   private readonly trees: GeneratedTree[] = [];
   private readonly rocks: GeneratedRock[] = [];
   private readonly occluders: Occluder[] = [];
-  readonly effects: IslandEffectRefs = { water: [], waterfalls: [], machinery: [], elevator: null };
+  readonly effects: IslandEffectRefs = { water: [], waterfalls: [], machinery: [], elevator: null, interiorDoors: new Map() };
 
   constructor(
     seed: number,
@@ -313,7 +318,21 @@ export class IslandKit {
   /** Adds a static primitive with an explicit matrix (e.g. nested transforms). */
   partMatrix(material: MaterialKey, geometry: GeometryKey | THREE.BufferGeometry, matrix: THREE.Matrix4): void {
     const geo = typeof geometry === 'string' ? this.geometries.get(geometry) : geometry;
-    this.merge.add(material, geo, matrix);
+    if (this.activeInterior) this.interiorBuffer(this.activeInterior).add(material, geo, matrix);
+    else this.merge.add(material, geo, matrix);
+  }
+
+  /** Collects a building's cached render layer while its shell remains in the normal island batch. */
+  captureInterior<T>(id: string, build: () => T): T {
+    const previous = this.activeInterior;
+    this.activeInterior = id;
+    try { return build(); } finally { this.activeInterior = previous; }
+  }
+
+  private interiorBuffer(id: string): MergeBuffer<MaterialKey> {
+    let buffer = this.interiorBuffers.get(id);
+    if (!buffer) { buffer = new MergeBuffer<MaterialKey>(); this.interiorBuffers.set(id, buffer); }
+    return buffer;
   }
 
   /**
@@ -344,6 +363,15 @@ export class IslandKit {
 
   /** Adds a standalone object (used for moving parts) to the island content. */
   object(object: THREE.Object3D): void {
+    if (this.activeInterior) {
+      const objects = this.interiorObjects.get(this.activeInterior) ?? [];
+      objects.push(object);
+      this.interiorObjects.set(this.activeInterior, objects);
+    } else this.objects.push(object);
+  }
+
+  /** Keeps an interactive exterior fixture visible while its building's interior batch is hidden. */
+  exteriorObject(object: THREE.Object3D): void {
     this.objects.push(object);
   }
 
@@ -403,6 +431,7 @@ export class IslandKit {
       );
     return {
       merged: this.merge.build(),
+      interiors: new Map([...this.interiorBuffers].map(([id, buffer]) => [id, { merged: buffer.build(), objects: this.interiorObjects.get(id) ?? [] }])),
       sets,
       animators: this.animators,
       objects: this.objects,

@@ -15,6 +15,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 /** A local coordinate frame for composing multi-part props. */
 export class PropFrame {
+  /** True when a hinged leaf is supplied by the exploration door rig. */
+  animatedDoor = false;
   private readonly frame = new THREE.Matrix4();
 
   constructor(

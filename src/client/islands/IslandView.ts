@@ -11,6 +11,8 @@ import type { EmissiveGroup, IslandBlueprint, Vec3 } from '../../shared/island-d
 import { isDetailVisible, type GraphicsQuality } from '../../shared/island-design/detail-levels';
 import type { GeneratedRock, GeneratedTree, InstanceSet, IslandAnimator, IslandEffectRefs } from './IslandKit';
 import { GroundGlow } from './GroundGlow';
+import { interiorsOf } from '../../shared/exploration/interiors';
+import { updateVisibleInteriors } from '../../shared/exploration/interior-visibility';
 
 export type InteractionState = {
   readonly hovered: boolean;
@@ -26,6 +28,7 @@ type IslandViewParts = {
   readonly state: IslandState;
   readonly materials: IslandMaterials;
   readonly meshes: THREE.Object3D[];
+  readonly interiors: ReadonlyMap<string, THREE.Group>;
   readonly sets: InstanceSet[];
   readonly animators: IslandAnimator[];
   readonly ports: PortView[];
@@ -65,6 +68,8 @@ export class IslandView {
   private quality: GraphicsQuality = 'high';
   private readonly groundGlow: GroundGlow;
   private readonly sets: InstanceSet[];
+  private readonly interiorGroups: ReadonlyMap<string, THREE.Group>;
+  private readonly visibleInteriors = new Set<string>();
   private readonly animators: IslandAnimator[];
   private readonly disposables: { dispose(): void }[];
   private readonly bloom: THREE.Mesh;
@@ -98,6 +103,7 @@ export class IslandView {
     this.state = parts.state;
     this.materials = parts.materials;
     this.sets = parts.sets;
+    this.interiorGroups = parts.interiors;
     this.blueprint = parts.blueprint;
     this.trees = parts.trees;
     this.rocks = parts.rocks;
@@ -111,6 +117,7 @@ export class IslandView {
     this.root.name = parts.state.id;
     this.root.add(this.float, this.hitProxy);
     for (const mesh of parts.meshes) this.float.add(mesh);
+    for (const group of parts.interiors.values()) this.float.add(group);
     for (const set of parts.sets) this.float.add(set.mesh);
     this.groundGlow = new GroundGlow(parts.blueprint);
     this.float.add(this.groundGlow.mesh);
@@ -145,6 +152,12 @@ export class IslandView {
 
   getLevel(): number {
     return this.level;
+  }
+
+  /** Updates cached interior groups for free exploration; all other camera modes pass enabled=false. */
+  updateInteriorVisibility(x: number, z: number, enabled: boolean): void {
+    const visible = updateVisibleInteriors(interiorsOf(this.blueprint), this.visibleInteriors, x, z, enabled);
+    for (const [id, group] of this.interiorGroups) group.visible = visible.has(id);
   }
 
   /** Snaps the root to the logical cell/rotation. `update` eases toward later logical changes. */

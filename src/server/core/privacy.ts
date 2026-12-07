@@ -126,7 +126,7 @@ export async function eraseBatch(db: Storage, id: string, cursor: string, firstD
       return;
     }
     await tx.hDel(keys.people(), [id]);
-    await tx.del(keys.profile(id), keys.onboarding(id), keys.settings(id), keys.session(id), keys.stats(id),
+    await tx.del(keys.profile(id), keys.onboarding(id), keys.settings(id), keys.session(id), keys.stats(id), `ws:v1:player:${id}:daily-lives`,
       keys.streak(id), keys.achievements(id), index, stateKey(id));
     await tx.zRem(privacyQueue, [id]);
   });

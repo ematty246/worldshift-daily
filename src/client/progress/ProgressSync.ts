@@ -325,8 +325,8 @@ export class ProgressSync {
     if (!this.enabled || this.deps.tutorial.active || !this.context) return;
     // A move accepted while the initial GET is in flight must not POST against revision 0.
     // reconcile() observes the finished board after the load and queues it if needed.
-    if (!this.context.loaded) return;
     if (this.deps.store.puzzle.puzzleId !== this.context.puzzleId) return;
+    if (!this.context.loaded) return;
     if (this.current.kind === 'conflict') {
       // Keep the latest board for "Keep this board"; nothing is sent until the player decides.
       return;

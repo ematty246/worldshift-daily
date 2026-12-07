@@ -10,6 +10,7 @@ import type { GeometryPool } from '../utils/GeometryPool';
 import { IslandMaterials, type MaterialKey, type SharedMaterials } from '../utils/MaterialPool';
 import { IslandKit, type ArchetypeBuilder } from './IslandKit';
 import { IslandView } from './IslandView';
+import { interiorTerrainCutouts } from '../../shared/exploration/interiors';
 import { residentialIsland } from './ResidentialIsland';
 import { powerIsland } from './PowerIsland';
 import { waterIsland } from './WaterIsland';
@@ -90,6 +91,7 @@ export class IslandFactory {
       seed: state.seed,
       occluders: result.occluders,
       depressions: waterDepressions(blueprint),
+      cutouts: interiorTerrainCutouts(blueprint),
     });
     disposables.push(terrain.top, terrain.body);
     const meshes: THREE.Object3D[] = [];
@@ -111,6 +113,21 @@ export class IslandFactory {
       disposables.push(geometry);
     }
     meshes.push(...result.objects);
+    const interiors = new Map<string, THREE.Group>();
+    for (const [id, layer] of result.interiors) {
+      const group = new THREE.Group();
+      group.name = `${state.id}:interior:${id}`;
+      group.visible = false;
+      for (const [key, geometry] of layer.merged) {
+        const mesh = new THREE.Mesh(geometry, materials.get(key));
+        mesh.castShadow = !NO_SHADOW_CAST.has(key);
+        mesh.receiveShadow = true;
+        group.add(mesh);
+        disposables.push(geometry);
+      }
+      group.add(...layer.objects);
+      interiors.set(id, group);
+    }
 
     const hitProxy = new THREE.Mesh(this.hitGeometry, this.hitMaterial);
     hitProxy.name = `${state.id}:hit`;
@@ -120,6 +137,7 @@ export class IslandFactory {
       blueprint,
       materials,
       meshes,
+      interiors,
       sets: result.sets,
       animators: result.animators,
       ports,

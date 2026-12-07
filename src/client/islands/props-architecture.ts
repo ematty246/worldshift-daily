@@ -1,3 +1,4 @@
+import { furnishedFrame } from './InteriorRenderer';
 import type { StructureSpec } from '../../shared/island-design/blueprint-types';
 import type { MaterialKey } from '../utils/MaterialPool';
 import type { IslandKit } from './IslandKit';
@@ -11,7 +12,7 @@ import { PropFrame, frame } from './props';
 
 /** Frame at a blueprint structure's origin and orientation. */
 export function structureFrame(kit: IslandKit, s: StructureSpec): PropFrame {
-  return frame(kit, s.x, s.z, s.rotation, 1, s.y);
+  return furnishedFrame(kit, s) ?? frame(kit, s.x, s.z, s.rotation, 1, s.y);
 }
 
 /** Lowest ground under a footprint relative to its origin (≤ 0), so foundations reach the slope. */
@@ -75,7 +76,9 @@ export function windowAt(f: PropFrame, face: 'z+' | 'z-' | 'x+' | 'x-', u: numbe
 /** Front door (on +Z) with frame, lintel and a stone step. */
 export function door(f: PropFrame, x: number, y: number, z: number, w: number, h: number, material: MaterialKey = 'timber', trim: MaterialKey = 'white'): void {
   f.part(trim, 'boxBase', x, y, z + 0.004, w + 0.03, h + 0.02, 0.012);
-  f.part(material, 'boxBase', x, y, z + 0.01, w, h, 0.012);
+  // Accessible buildings draw their moving leaf in InteriorRenderer; keep this static leaf
+  // only for decorative doors, otherwise both leaves occupy the same doorway at rest.
+  if (!f.animatedDoor) f.part(material, 'boxBase', x, y, z + 0.01, w, h, 0.012);
   f.part('lamp', 'boxBase', x + w * 0.3, y + h * 0.48, z + 0.018, 0.012, 0.012, 0.006);
   f.part('stone', 'boxBase', x, y - 0.03, z + 0.035, w + 0.06, 0.03, 0.06);
 }
