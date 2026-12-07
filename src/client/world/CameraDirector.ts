@@ -1,5 +1,4 @@
 import { WEATHER_UNIFORMS } from '../weather/WeatherUniforms';
-import { doorNear, toggleDoor, interiorsOf } from '../../shared/exploration/interiors';
 import * as THREE from 'three';
 import { CameraModeMachine, type CameraMode, type CameraModeChange } from '../../shared/cinematic/camera-modes';
 import { boundedDt, clamp, createShot, easeInOutCubic, easeInOutSine, type MutableShot } from '../../shared/cinematic/camera-path';
@@ -664,7 +663,6 @@ export class CameraDirector implements Updatable {
     if (!to) return;
     const from = run.islandId;
     this.view(from)?.setCalm(false);
-    this.view(from)?.updateInteriorVisibility(0, 0, false);
     to.setCalm(true);
     // Same place, same height, same heading on the board: the camera does not move, only the frame it is described in.
     run.walker.transfer(this.walkWorld(to), { x: handoff.x, z: handoff.z, y: handoff.y, yaw: handoff.yaw });
@@ -741,15 +739,8 @@ export class CameraDirector implements Updatable {
     // The people, animals and vehicles around the walker block the camera like any other solid (Phase 7G.2).
     this.updateCrowd(run.islandId, run.walker.world, run.walker.position);
     this.updateLift(run, view, dt);
-    for (const door of run.walker.world.interiorDoors) {
-      const step=dt/0.35;
-      door.open=door.target>door.open?Math.min(door.target,door.open+step):Math.max(door.target,door.open-step);
-      door.collider.disabled=door.open>=0.999;
-      view.effects.interiorDoors.get(door.room.structure.id)?.set(door.open);
-    }
     const started = performance.now();
     const frame = run.walker.update(run.frozen > 0 ? 0 : dt, run.frozen > 0 ? new ExploreInput() : this.input, reducedMotion);
-    view.updateInteriorVisibility(run.walker.position.x, run.walker.position.z, true);
     this.timing.collision += performance.now() - started;
     this.deps.civilization.setPlayer(run.islandId, run.walker.position.x, run.walker.position.z, run.walker.position.y ?? this.groundOf(run.walker.world, run.walker.position));
     // Footsteps count only the distance collision accepted, and only once the entry descent has landed.
@@ -806,11 +797,6 @@ export class CameraDirector implements Updatable {
   private elevatorPrompt(run: ExploreRun | null, view: IslandView): ElevatorPrompt | null {
     const lift = run?.lift;
     const tower = watchtowerOf(view.blueprint);
-    if (run) {
-      const p=run.walker.position;
-      const door=doorNear(run.walker.world.interiorDoors,{x:p.x,y:p.y??0,z:p.z});
-      if (door) return {label:door.target===1?'Close door':'Open door',busy:Math.abs(door.open-door.target)>0.001};
-    }
     if (!run || !lift || !tower) return null;
     if (lift.riding) return { label: lift.destination === 'top' ? 'Going up…' : 'Going down…', busy: true };
     const p = run.walker.position;
@@ -825,9 +811,6 @@ export class CameraDirector implements Updatable {
   useElevator(): boolean {
     const run = this.explore;
     if (!run || run.frozen > 0 || this.blend) return false;
-    const p=run.walker.position;
-    const door=doorNear(run.walker.world.interiorDoors,{x:p.x,y:p.y??0,z:p.z});
-    if(door){const accepted=toggleDoor(door,{x:p.x,y:p.y??0,z:p.z});this.publishHud(true);return accepted;}
     if (!run.lift) return false;
     const view = this.view(run.islandId);
     if (!view || this.elevatorPrompt(run, view)?.busy !== false) return false;
@@ -879,18 +862,7 @@ export class CameraDirector implements Updatable {
 
   /** No rain or snow falls inside the tower (its lobby and the glazed room): the weather outside still shows through the windows. */
   private shelterTower(view: IslandView): void {
-    const rooms=interiorsOf(view.blueprint);
-    WEATHER_UNIFORMS.roomCount.value=Math.min(12,rooms.length);
-    for(let i=0;i<rooms.length && i<12;i++){
-      const room=rooms[i]; if(!room)continue;
-      const s=room.structure;
-      this.toWorld(view,s.x,room.floor-0.01,s.z,this.scratch);
-      const x=this.scratch.x,z=this.scratch.z,lo=this.scratch.y;
-      this.toWorld(view,s.x+Math.cos(s.rotation),room.ceiling,s.z-Math.sin(s.rotation),this.scratch2);
-      const dx=this.scratch2.x-x,dz=this.scratch2.z-z,scale=Math.hypot(dx,dz);
-      WEATHER_UNIFORMS.rooms.value[i]?.set(x,z,s.width*scale/2,s.depth*scale/2);
-      WEATHER_UNIFORMS.roomAxes.value[i]?.set(dx/scale,-dz/scale,lo,this.scratch2.y);
-    }
+    WEATHER_UNIFORMS.roomCount.value=0;
     const tower = watchtowerOf(view.blueprint);
     if (!tower) {
       this.deps.weather.setShelter(null);
@@ -937,7 +909,6 @@ export class CameraDirector implements Updatable {
       this.explore.lift?.reset();
       const view = this.view(this.explore.islandId);
       if (view) this.parkLift(view);
-      view?.updateInteriorVisibility(0, 0, false);
       this.deps.civilization.setPlayer(null);
       this.emit({ type: 'explore-end', islandId: this.explore.islandId });
       this.view(this.explore.islandId)?.setCalm(false);

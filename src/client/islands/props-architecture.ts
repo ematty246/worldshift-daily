@@ -1,4 +1,3 @@
-import { furnishedFrame } from './InteriorRenderer';
 import type { StructureSpec } from '../../shared/island-design/blueprint-types';
 import type { MaterialKey } from '../utils/MaterialPool';
 import type { IslandKit } from './IslandKit';
@@ -12,7 +11,7 @@ import { PropFrame, frame } from './props';
 
 /** Frame at a blueprint structure's origin and orientation. */
 export function structureFrame(kit: IslandKit, s: StructureSpec): PropFrame {
-  return furnishedFrame(kit, s) ?? frame(kit, s.x, s.z, s.rotation, 1, s.y);
+  return frame(kit, s.x, s.z, s.rotation, 1, s.y);
 }
 
 /** Lowest ground under a footprint relative to its origin (≤ 0), so foundations reach the slope. */

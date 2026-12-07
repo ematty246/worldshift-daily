@@ -130,7 +130,7 @@ These requirements come directly from the game's resource rules (`resources-v1`)
 | **Forge** | Fabrication Works | Water | Electricity | Materials ×2 |
 | **Verdantia** | Ancient Forest | Nothing (starts on its own) | Water | Ecology ×2 |
 
-Each island is also a small district you can enter: Haven is a Tudor-style town around a fountain with a stone watchtower, Voltspire has wind turbines and solar fields, Aquafall a reservoir and cascades, Harvest crop terraces and a barn, Forge process towers and a dock, and Verdantia an old forest with a pond.
+Each island is also a small district to explore from outside: Haven is a Tudor-style town around a fountain with a stone watchtower, Voltspire has wind turbines and solar fields, Aquafall a reservoir and cascades, Harvest crop terraces and a barn, Forge process towers and a dock, and Verdantia an old forest with a pond. Ordinary buildings are decorative and cannot be entered; Haven's watchtower remains accessible by elevator.
 
 ---
 

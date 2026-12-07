@@ -10,7 +10,6 @@ import type { GeometryPool } from '../utils/GeometryPool';
 import { IslandMaterials, type MaterialKey, type SharedMaterials } from '../utils/MaterialPool';
 import { IslandKit, type ArchetypeBuilder } from './IslandKit';
 import { IslandView } from './IslandView';
-import { interiorTerrainCutouts } from '../../shared/exploration/interiors';
 import { residentialIsland } from './ResidentialIsland';
 import { powerIsland } from './PowerIsland';
 import { waterIsland } from './WaterIsland';
@@ -91,7 +90,7 @@ export class IslandFactory {
       seed: state.seed,
       occluders: result.occluders,
       depressions: waterDepressions(blueprint),
-      cutouts: interiorTerrainCutouts(blueprint),
+      // Ordinary structures remain decorative solids; no indoor terrain is removed.
     });
     disposables.push(terrain.top, terrain.body);
     const meshes: THREE.Object3D[] = [];
